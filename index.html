@@ -26,6 +26,7 @@
     <div class="wrap">
       <section class="sec">
         <div class="sec-hd"><div><h2>어디로 떠나볼까요?</h2><p>도시를 누르면 테마별 일정을 볼 수 있어요</p></div></div>
+        <div class="tabs" id="destTabs"></div>
         <div class="dest" id="dest"></div>
       </section>
 
@@ -41,13 +42,21 @@
   <script src="js/data.js"></script>
   <script src="js/common.js"></script>
   <script>
-    $('#dest').innerHTML = REGIONS.map((r) => {
-      const c = country(r.country);
-      const n = TRIPS.filter((t) => t.region === r.id).length;
-      return `<a class="dest-card" href="region.html?country=${c.id}&region=${r.id}">
-        <img src="${img(r.id + '-hero', 500, 650)}" alt=""><span class="r-hero-dim"></span>
-        <span class="dest-txt"><small>${c.name}</small><b>${r.name}</b><em>일정 ${n}개</em></span></a>`;
-    }).join('');
+    /* 대륙 탭 → 그 대륙의 도시(지역) 카드. 지역이 아직 없는 대륙은 나라 카드로 */
+    function renderDest(contId) {
+      $$('#destTabs .tab').forEach((x) => x.classList.toggle('on', x.dataset.cont === contId));
+      const regs = REGIONS.filter((r) => country(r.country).continent === contId);
+      const cards = regs.length
+        ? regs.map((r) => ({ href: regionURL(r), seed: r.id + '-hero', small: country(r.country).name, name: r.name, n: TRIPS.filter((t) => t.region === r.id).length }))
+        : countriesOf(contId).map((c) => ({ href: countryURL(c.id), seed: c.cover, small: c.en, name: c.name, n: countTrips(c.id) }));
+      $('#dest').innerHTML = cards.map((x) => `<a class="dest-card" href="${x.href}">
+        <img src="${img(x.seed, 500, 650)}" alt=""><span class="r-hero-dim"></span>
+        <span class="dest-txt"><small>${x.small}</small><b>${x.name}</b><em>${x.n ? `일정 ${x.n}개` : '첫 일정을 기다려요'}</em></span></a>`).join('')
+        + `<a class="dest-more" href="${contURL(contId)}">${CONTINENTS.find((c) => c.id === contId).name}<br>전체 보기 ›</a>`;
+    }
+    $('#destTabs').innerHTML = CONTINENTS.map((c) => `<button class="tab" data-cont="${c.id}">${c.name}</button>`).join('');
+    $('#destTabs').addEventListener('click', (e) => { const b = e.target.closest('[data-cont]'); if (b) renderDest(b.dataset.cont); });
+    renderDest('korea');
 
     $('#themes').innerHTML = COLLECTIONS.filter((col) => TRIPS.some(col.test)).map((col) => {
       const first = TRIPS.filter(col.test).sort((a, b) => b.likes - a.likes)[0];

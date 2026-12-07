@@ -5,13 +5,39 @@ function p(time, type, name, memo, cost, move) {
   return { time, type, name, memo: memo || '', cost: cost || 0, move: move || '' };
 }
 
-const COUNTRIES = [
-  { id: 'japan', name: '일본', en: 'JAPAN', flag: '🇯🇵', cover: 'japan-country' },
-  { id: 'vietnam', name: '베트남', en: 'VIETNAM', flag: '🇻🇳', cover: 'vietnam-country' },
-  { id: 'thailand', name: '태국', en: 'THAILAND', flag: '🇹🇭', cover: 'thailand-country' },
+/* 대륙 → 나라 → 지역. 나라는 일정이 없어도 등록해 두면 메뉴에 나오고 '첫 일정' 안내가 보임 */
+const CONTINENTS = [
+  { id: 'korea', name: '국내', en: 'KOREA' },
+  { id: 'asia', name: '아시아', en: 'ASIA' },
+  { id: 'europe', name: '유럽', en: 'EUROPE' },
+  { id: 'americas', name: '미주', en: 'AMERICAS' },
+  { id: 'oceania', name: '오세아니아·괌', en: 'OCEANIA' },
 ];
 
+const COUNTRIES = [
+  { id: 'korea', continent: 'korea', name: '국내', en: 'KOREA', cover: 'korea-country' },
+  { id: 'japan', continent: 'asia', name: '일본', en: 'JAPAN', cover: 'japan-country' },
+  { id: 'vietnam', continent: 'asia', name: '베트남', en: 'VIETNAM', cover: 'vietnam-country' },
+  { id: 'thailand', continent: 'asia', name: '태국', en: 'THAILAND', cover: 'thailand-country' },
+  { id: 'taiwan', continent: 'asia', name: '대만', en: 'TAIWAN', cover: 'taiwan-country' },
+  { id: 'singapore', continent: 'asia', name: '싱가포르', en: 'SINGAPORE', cover: 'singapore-country' },
+  { id: 'philippines', continent: 'asia', name: '필리핀', en: 'PHILIPPINES', cover: 'philippines-country' },
+  { id: 'france', continent: 'europe', name: '프랑스', en: 'FRANCE', cover: 'france-country' },
+  { id: 'italy', continent: 'europe', name: '이탈리아', en: 'ITALY', cover: 'italy-country' },
+  { id: 'spain', continent: 'europe', name: '스페인', en: 'SPAIN', cover: 'spain-country' },
+  { id: 'uk', continent: 'europe', name: '영국', en: 'UNITED KINGDOM', cover: 'uk-country' },
+  { id: 'usa', continent: 'americas', name: '미국', en: 'USA', cover: 'usa-country' },
+  { id: 'canada', continent: 'americas', name: '캐나다', en: 'CANADA', cover: 'canada-country' },
+  { id: 'australia', continent: 'oceania', name: '호주', en: 'AUSTRALIA', cover: 'australia-country' },
+  { id: 'guam', continent: 'oceania', name: '괌·사이판', en: 'GUAM · SAIPAN', cover: 'guam-country' },
+];
+
+/* airport: 항공권 검색용 도착 공항. 없으면(국내 기차 여행지) 기차 예매 안내를 보여줌 */
 const REGIONS = [
+  { id: 'jeju', country: 'korea', name: '제주', en: 'JEJU', airport: 'CJU', intro: '렌터카 한 대면 바다, 오름, 맛집까지 원하는 대로' },
+  { id: 'busan', country: 'korea', name: '부산', en: 'BUSAN', airport: null, train: '부산역', intro: '바다 보며 국밥 한 그릇, KTX 타고 훌쩍 떠나는 도시' },
+  { id: 'gangneung', country: 'korea', name: '강릉', en: 'GANGNEUNG', airport: null, train: '강릉역', intro: 'KTX로 2시간, 바다와 커피의 도시' },
+  { id: 'gyeongju', country: 'korea', name: '경주', en: 'GYEONGJU', airport: null, train: '신경주역', intro: '천년 고도의 밤 산책, 황리단길 골목 투어' },
   { id: 'osaka', country: 'japan', name: '오사카', en: 'OSAKA', airport: 'KIX', intro: '먹다 망한다는 도시, 교토·나라·고베까지 하루면 닿는 간사이의 중심' },
   { id: 'tokyo', country: 'japan', name: '도쿄', en: 'TOKYO', airport: 'NRT', intro: '골목마다 새로운 가게, 끝없이 걸어도 질리지 않는 도시' },
   { id: 'fukuoka', country: 'japan', name: '후쿠오카', en: 'FUKUOKA', airport: 'FUK', intro: '비행기로 1시간, 주말에 가볍게 다녀오는 온천과 라멘의 도시' },
@@ -20,6 +46,112 @@ const REGIONS = [
 ];
 
 const TRIPS = [
+  /* ───────── 국내 ───────── */
+  {
+    id: 'jeju-east-healing', region: 'jeju', title: '제주 동쪽 2박 3일 렌터카 힐링 여행', summary: '성산·우도·세화 바다를 따라 천천히 도는 커플 코스',
+    nights: 2, days: 3, month: '2026-05', themes: ['자연·힐링', '맛집'], companion: '커플', budget: '보통',
+    author: { name: '제주살이꿈나무', trips: 14 }, likes: 1890, saves: 1420, createdAt: '2026-06-01',
+    cost: { 항공: 120000, 숙소: 220000, 식비: 150000, 교통: 90000, '입장·체험': 40000, 쇼핑: 50000 },
+    stay: [{ name: '세화 바다 앞 감성 숙소', area: '구좌 세화', nights: 2, price: 110000, memo: '창문 너머로 세화 바다가 보이는 독채' }],
+    schedule: [
+      { title: '도착 & 동쪽 해안도로', places: [
+        p('10:00', '이동', '제주국제공항 도착', '렌터카는 공항 셔틀로 차고지 이동. 완전자차 보험 추천.', 0, '렌터카 · 15분'),
+        p('11:00', '맛집', '제주시 고기국수 거리', '돔베고기 한 접시 추가 추천.', 12000, '렌터카 · 40분'),
+        p('13:30', '관광', '함덕 해수욕장', '에메랄드빛 바다. 서우봉 산책로까지 걸어보세요.', 0, '렌터카 · 20분'),
+        p('15:30', '관광', '월정리 해변 카페거리', '바다 보이는 창가 자리는 오후 늦게가 덜 붐벼요.', 10000, '렌터카 · 15분'),
+        p('18:00', '숙소', '세화 바다 앞 감성 숙소', '', 0, ''),
+      ] },
+      { title: '우도 & 성산 일출봉', places: [
+        p('06:00', '관광', '성산일출봉 일출', '일출 시간 1시간 전 입장. 정상까지 25분.', 5000, '렌터카 · 5분'),
+        p('09:00', '이동', '성산항 → 우도 배', '렌터카는 성산항 주차장에 두고 우도에선 전기 스쿠터.', 10000, '배 · 15분'),
+        p('10:00', '관광', '우도 서빈백사 & 하고수동 해변', '스쿠터로 섬 한 바퀴 2시간이면 충분해요.', 30000, '스쿠터'),
+        p('12:30', '맛집', '우도 땅콩 아이스크림', '우도 명물 간식.', 6000, '배 · 15분'),
+        p('18:00', '맛집', '성산 해녀의 집 전복죽', '', 15000, ''),
+      ] },
+      { title: '비자림 & 귀가', places: [
+        p('09:00', '관광', '비자림', '천년 비자나무 숲. 아침 산책 추천.', 3000, '렌터카 · 20분'),
+        p('11:30', '맛집', '구좌 전복 돌솥밥', '', 20000, '렌터카 · 50분'),
+        p('14:00', '쇼핑', '동문시장', '감귤 초콜릿, 오메기떡 기념품.', 40000, '렌터카 · 15분'),
+        p('16:00', '이동', '제주국제공항 출발', '', 0, ''),
+      ] },
+    ],
+    tips: ['우도는 바람 부는 날 배가 결항될 수 있어 일정 중간에 넣으세요.', '동쪽은 해 뜨는 쪽이라 일출, 서쪽은 일몰 명소가 많아요.'],
+    review: '동쪽만 돌았더니 이동 시간이 짧아서 훨씬 여유로웠어요.',
+    comments: [{ name: '바다조아', text: '세화 숙소 분위기 너무 좋아 보여요!', date: '2026-06-03' }],
+  },
+  {
+    id: 'busan-food-1n2d', region: 'busan', title: 'KTX 타고 부산 1박 2일 국밥·밀면 먹방', summary: '해운대 → 광안리 → 남포동, 지하철로 다 되는 뚜벅이 루트',
+    nights: 1, days: 2, month: '2026-09', themes: ['맛집'], companion: '친구', budget: '저예산',
+    author: { name: '국밥러버', trips: 9 }, likes: 1350, saves: 870, createdAt: '2026-09-20',
+    cost: { 교통: 120000, 숙소: 50000, 식비: 80000, '입장·체험': 10000, 쇼핑: 20000 },
+    stay: [{ name: '서면 게스트하우스', area: '서면', nights: 1, price: 50000, memo: '지하철 1·2호선 환승역이라 어디든 가까워요' }],
+    schedule: [
+      { title: '해운대 & 광안리 야경', places: [
+        p('10:00', '이동', 'KTX 부산역 도착', '서울역에서 약 2시간 30분.', 60000, '지하철 · 40분'),
+        p('11:30', '맛집', '해운대 돼지국밥', '부추 듬뿍, 새우젓으로 간 맞추기.', 11000, '도보 10분'),
+        p('13:00', '관광', '해운대 블루라인파크 해변열차', '미포 → 청사포 구간 추천.', 10000, '지하철 · 20분'),
+        p('17:00', '숙소', '서면 게스트하우스', '', 0, '지하철 · 20분'),
+        p('19:30', '관광', '광안리 해수욕장 & 광안대교 야경', '드론쇼가 있는 토요일 밤 추천.', 0, '도보 5분'),
+        p('21:00', '맛집', '광안리 회센터', '', 25000, ''),
+      ] },
+      { title: '남포동 & 감천문화마을', places: [
+        p('10:00', '관광', '감천문화마을', '어린왕자 포토존은 대기가 있어요.', 0, '버스 · 25분'),
+        p('12:30', '맛집', '남포동 밀면', '물밀면 + 비빔밀면 반반 주문.', 9000, '도보 5분'),
+        p('14:00', '관광', '국제시장 & 깡통시장', '유부주머니, 비빔당면 길거리 음식.', 10000, '도보 10분'),
+        p('16:30', '이동', 'KTX 부산역 출발', '', 60000, ''),
+      ] },
+    ],
+    tips: ['부산은 지하철만으로 충분해요. 렌터카 비추천.', '해운대·광안리는 주말 숙박비가 2배 가까이 올라요.'],
+    review: '1박 2일이라도 지하철 동선으로 짜니 꽤 많이 봤어요.',
+    comments: [],
+  },
+  {
+    id: 'gangneung-daytrip', region: 'gangneung', title: '강릉 당일치기 KTX 카페 & 바다 투어', summary: '아침 기차로 가서 막차로 돌아오는 혼자 여행',
+    nights: 0, days: 1, month: '2026-10', themes: ['맛집', '자연·힐링'], companion: '혼자', budget: '저예산',
+    author: { name: '혼행러', trips: 30 }, likes: 980, saves: 760, createdAt: '2026-10-15',
+    cost: { 교통: 60000, 식비: 40000, '입장·체험': 0, 쇼핑: 15000 },
+    stay: [],
+    schedule: [
+      { title: '커피와 바다의 하루', places: [
+        p('08:30', '이동', 'KTX 강릉역 도착', '청량리에서 약 1시간 40분.', 28000, '버스 · 20분'),
+        p('09:30', '맛집', '초당 순두부 마을', '짬뽕순두부 또는 하얀 초두부.', 12000, '버스 · 15분'),
+        p('11:00', '관광', '안목해변 커피거리', '바다 보이는 2층 창가 자리 추천.', 7000, '택시 · 10분'),
+        p('14:00', '관광', '경포호 & 경포해변 산책', '경포호 둘레길은 한 바퀴 1시간.', 0, '버스 · 20분'),
+        p('17:00', '맛집', '강릉 중앙시장', '닭강정, 감자전, 장칼국수.', 15000, '도보 15분'),
+        p('19:30', '이동', 'KTX 강릉역 출발', '', 28000, ''),
+      ] },
+    ],
+    tips: ['주말 KTX는 일주일 전 예매 필수.', '시내버스 배차가 길어서 택시를 섞으면 시간을 아껴요.'],
+    review: '당일치기로도 충분히 힐링됐어요.',
+    comments: [],
+  },
+  {
+    id: 'gyeongju-family', region: 'gyeongju', title: '부모님과 경주 1박 2일 역사 여행', summary: '불국사·석굴암, 동궁과 월지 야경까지 무리 없이',
+    nights: 1, days: 2, month: '2026-04', themes: ['문화·역사', '자연·힐링'], companion: '가족', budget: '보통',
+    author: { name: '효도관광러', trips: 4 }, likes: 1120, saves: 990, createdAt: '2026-04-25',
+    cost: { 교통: 100000, 숙소: 90000, 식비: 70000, '입장·체험': 20000, 쇼핑: 30000 },
+    stay: [{ name: '보문 호수 리조트', area: '보문', nights: 1, price: 180000, memo: '벚꽃 시즌 보문호수 산책로가 바로 앞' }],
+    schedule: [
+      { title: '불국사 & 동궁과 월지 야경', places: [
+        p('10:00', '이동', 'KTX 신경주역 도착', '역에서 렌터카 또는 택시 이용.', 50000, '택시 · 30분'),
+        p('11:00', '관광', '불국사', '다보탑과 석가탑. 부모님 걸음으로 1시간 반.', 6000, '택시 · 15분'),
+        p('13:00', '관광', '석굴암', '주차장에서 15분 평지 산책.', 6000, '택시 · 25분'),
+        p('15:00', '숙소', '보문 호수 리조트', '', 0, '택시 · 20분'),
+        p('18:00', '맛집', '경주 쌈밥 거리', '대릉원 앞 쌈밥 정식.', 20000, '도보 15분'),
+        p('19:30', '관광', '동궁과 월지 야경', '해 진 직후 연못에 비친 반영이 제일 예뻐요.', 3000, ''),
+      ] },
+      { title: '황리단길 & 대릉원', places: [
+        p('10:00', '관광', '대릉원 & 첨성대', '목련·벚꽃 포토존.', 3000, '도보 5분'),
+        p('11:30', '쇼핑', '황리단길', '한옥 카페와 소품숍 골목.', 30000, '도보 10분'),
+        p('13:00', '맛집', '교촌마을 한정식', '', 25000, '택시 · 30분'),
+        p('15:30', '이동', 'KTX 신경주역 출발', '', 50000, ''),
+      ] },
+    ],
+    tips: ['경주는 대중교통 간격이 길어서 부모님과는 택시·렌터카가 편해요.', '동궁과 월지는 밤 10시까지 입장 가능.'],
+    review: '부모님이 동궁과 월지 야경을 제일 좋아하셨어요.',
+    comments: [],
+  },
+
   /* ───────── 오사카 ───────── */
   {
     id: 'osaka-food', region: 'osaka', title: '오사카 3박 4일 먹방 루트', summary: '먹는 데 진심인 사람을 위한 하루 다섯 끼 루트',
@@ -515,3 +647,39 @@ const RESTAURANTS = [
   { region: 'bangkok', name: '살라 라타나코신 루프톱', near: ['왕궁', '왓포', '왓아룬'], food: '태국 요리 · 칵테일', meal: '저녁', price: 50000, why: '왓아룬 일몰을 정면에서 보며 식사.' },
   { region: 'bangkok', name: '짜뚜짝 코코넛 아이스크림', near: ['짜뚜짝'], food: '코코넛 아이스크림', meal: '간식', price: 3000, why: '더운 시장 투어 중 필수 코스.' },
 ];
+
+/* ───────── 국내 추천 숙소 · 맛집 ───────── */
+HOTELS.push(
+  { region: 'jeju', name: '제주시 게스트하우스', area: '제주시', type: '게스트하우스', level: '저예산', price: 35000, tags: ['공항 근처', '파티 없는 조용한 곳'], why: '첫날 늦게 도착하거나 마지막 날 이른 비행기일 때.' },
+  { region: 'jeju', name: '애월 바다 앞 독채 펜션', area: '애월', type: '펜션', level: '보통', price: 150000, tags: ['오션뷰', '일몰 명소'], why: '서쪽 일몰을 숙소에서 보고 싶다면.' },
+  { region: 'jeju', name: '세화·월정리 감성 스테이', area: '구좌 세화·월정리', type: '독채', level: '보통', price: 130000, tags: ['동쪽 바다', '성산·우도 가까움'], why: '성산일출봉 일출과 우도를 넣는 동쪽 일정이면 여기.' },
+  { region: 'jeju', name: '제주신라호텔', area: '중문', type: '호텔', level: '여유', price: 450000, tags: ['야외 온수풀', '아이와 함께'], why: '중문 관광단지 안. 수영장이 유명해요.' },
+  { region: 'busan', name: '서면 게스트하우스', area: '서면', type: '게스트하우스', level: '저예산', price: 30000, tags: ['환승역', '뚜벅이 추천'], why: '지하철 1·2호선 환승역이라 어디든 30분 안쪽.' },
+  { region: 'busan', name: '광안리 오션뷰 호텔', area: '광안리', type: '호텔', level: '보통', price: 150000, tags: ['광안대교 뷰', '야경'], why: '광안대교 야경을 객실에서. 주말 드론쇼 날은 일찍 예약하세요.' },
+  { region: 'busan', name: '파라다이스 호텔 부산', area: '해운대', type: '호텔', level: '여유', price: 400000, tags: ['해운대 바로 앞', '온천 스파'], why: '해운대 해변 바로 앞, 바다 보이는 노천 스파.' },
+  { region: 'gangneung', name: '경포 바다 앞 호텔', area: '경포', type: '호텔', level: '보통', price: 130000, tags: ['오션뷰', '경포호 산책'], why: '당일치기를 1박으로 늘린다면 경포 일출까지.' },
+  { region: 'gangneung', name: '세인트존스 호텔', area: '강문·경포', type: '호텔', level: '여유', price: 200000, tags: ['해변 바로 앞', '수영장'], why: '강문해변 앞 대형 호텔. 가족 단위로 많이 찾아요.' },
+  { region: 'gyeongju', name: '황리단길 한옥 스테이', area: '황리단길', type: '한옥', level: '보통', price: 150000, tags: ['한옥', '대릉원 도보권'], why: '밤에 첨성대·동궁과 월지까지 걸어서 산책할 수 있어요.' },
+  { region: 'gyeongju', name: '힐튼 경주', area: '보문', type: '호텔', level: '여유', price: 220000, tags: ['보문호수', '수영장'], why: '보문호수 벚꽃길 산책이 바로 앞이에요.' },
+  { region: 'gyeongju', name: '경주 시내 게스트하우스', area: '경주 시내', type: '게스트하우스', level: '저예산', price: 35000, tags: ['버스터미널 근처'], why: '혼자 뚜벅이 여행이라면 시내 숙소가 이동이 편해요.' },
+);
+
+RESTAURANTS.push(
+  { region: 'jeju', name: '자매국수', near: ['제주시', '공항', '고기국수'], food: '고기국수', meal: '점심', price: 10000, why: '제주 고기국수 대표 맛집. 회전이 빨라요.' },
+  { region: 'jeju', name: '우진해장국', near: ['제주시', '공항', '동문시장'], food: '고사리 육개장', meal: '아침·점심', price: 10000, why: '제주식 고사리 육개장. 아침 일찍 가야 덜 기다려요.' },
+  { region: 'jeju', name: '명진전복', near: ['구좌', '세화', '비자림', '월정리'], food: '전복 돌솥밥', meal: '점심', price: 20000, why: '동쪽 여행 필수 코스. 대기 등록 후 근처 바다 구경.' },
+  { region: 'jeju', name: '함덕 해변 흑돼지 구이', near: ['함덕', '서우봉'], food: '흑돼지 근고기', meal: '저녁', price: 30000, why: '멜젓에 찍어 먹는 두툼한 근고기.' },
+  { region: 'jeju', name: '성산 해녀의 집', near: ['성산', '우도'], food: '해녀 물회', meal: '점심', price: 18000, why: '해녀가 직접 잡은 해산물 물회.' },
+  { region: 'busan', name: '쌍둥이돼지국밥', near: ['해운대', '광안리', '돼지국밥'], food: '돼지국밥', meal: '점심', price: 11000, why: '부산 돼지국밥 대표 맛집 중 하나.' },
+  { region: 'busan', name: '금수복국 해운대 본점', near: ['해운대', '블루라인'], food: '복국', meal: '아침', price: 15000, why: '해장으로 좋은 맑은 복국.' },
+  { region: 'busan', name: '이재모피자', near: ['남포동', '국제시장', '깡통시장', '감천'], food: '치즈 크러스트 피자', meal: '점심', price: 15000, why: '치즈를 아끼지 않는 부산 명물 피자.' },
+  { region: 'busan', name: '할매가야밀면', near: ['남포동', '국제시장', '깡통시장'], food: '밀면', meal: '점심', price: 9000, why: '남포동 밀면 노포.' },
+  { region: 'busan', name: '개미집', near: ['서면', '남포동'], food: '낙곱새', meal: '저녁', price: 15000, why: '낙지·곱창·새우 전골에 밥 비벼 먹기.' },
+  { region: 'gangneung', name: '동화가든', near: ['초당'], food: '짬뽕순두부', meal: '아침·점심', price: 13000, why: '초당 순두부 마을 대표 맛집. 오픈 직후 추천.' },
+  { region: 'gangneung', name: '테라로사 커피공장', near: ['강릉역', '초당'], food: '핸드드립 커피', meal: '카페', price: 9000, why: '강릉 커피 투어의 시작점. 빵도 맛있어요.' },
+  { region: 'gangneung', name: '보헤미안 박이추 커피', near: ['경포', '안목'], food: '핸드드립 커피', meal: '카페', price: 10000, why: '1세대 바리스타의 커피. 바다 드라이브와 함께.' },
+  { region: 'gangneung', name: '배니닭강정', near: ['중앙시장'], food: '닭강정', meal: '간식', price: 15000, why: '중앙시장 닭강정. 기차에서 먹기 좋게 포장.' },
+  { region: 'gyeongju', name: '황남빵 본점', near: ['대릉원', '황리단길', '첨성대'], food: '황남빵', meal: '간식', price: 10000, why: '경주 대표 기념품 겸 간식.' },
+  { region: 'gyeongju', name: '교리김밥', near: ['교촌', '대릉원', '황리단길'], food: '계란 지단 김밥', meal: '점심', price: 8000, why: '지단이 가득 든 경주 명물 김밥.' },
+  { region: 'gyeongju', name: '보문 호숫가 한정식', near: ['보문', '불국사'], food: '한정식', meal: '저녁', price: 30000, why: '부모님과 함께라면 조용한 한정식.' },
+);

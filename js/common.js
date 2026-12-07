@@ -114,17 +114,38 @@ function toast(msg) {
   el._t = setTimeout(() => el.classList.remove('show'), 1800);
 }
 
+/* 대륙·나라·지역 링크 */
+const continentOf = (countryId) => CONTINENTS.find((x) => x.id === country(countryId)?.continent);
+const countriesOf = (contId) => COUNTRIES.filter((c) => c.continent === contId);
+const regionsOf = (countryId) => REGIONS.filter((r) => r.country === countryId);
+const countTrips = (countryId) => TRIPS.filter((t) => region(t.region).country === countryId).length;
+const contURL = (id) => `region.html?continent=${id}`;
+const countryURL = (id) => `region.html?country=${id}`;
+const regionURL = (r) => `region.html?country=${r.country}&region=${r.id}`;
+
+/* 메가 메뉴 한 열: 대륙 제목 + 나라(굵게) + 지역 링크. 나라가 하나뿐인 대륙(국내)은 지역을 바로 나열 */
+function megaColHTML(cont) {
+  const cs = countriesOf(cont.id);
+  const body = cs.length === 1
+    ? regionsOf(cs[0].id).map((r) => `<a href="${regionURL(r)}">${r.name}</a>`).join('')
+    : cs.map((c) => {
+      const rs = regionsOf(c.id);
+      return `<div class="mega-country"><a class="mega-c ${countTrips(c.id) ? '' : 'none'}" href="${countryURL(c.id)}">${c.name}</a>
+        ${rs.length ? `<span class="mega-rs">${rs.map((r) => `<a href="${regionURL(r)}">${r.name}</a>`).join('')}</span>` : ''}</div>`;
+    }).join('');
+  return `<div class="mega-col"><a class="mega-h" href="${contURL(cont.id)}">${cont.name}</a><div class="mega-list">${body}</div></div>`;
+}
+
 function renderHeader() {
-  const nav = COUNTRIES.map((c) => {
-    const subs = REGIONS.filter((r) => r.country === c.id);
-    return `<div class="nav-item"><a href="region.html?country=${c.id}">${c.name}</a>
-      <div class="nav-drop">${subs.map((r) => `<a href="region.html?country=${c.id}&region=${r.id}">${r.name}</a>`).join('')}</div></div>`;
-  }).join('');
+  const navCont = CONTINENTS.map((cont) => `
+    <div class="nav-item"><a href="${contURL(cont.id)}">${cont.name}</a>
+      <div class="nav-drop">${megaColHTML(cont)}</div></div>`).join('');
+  const themeCol = `<div class="mega-col"><span class="mega-h">테마여행</span><div class="mega-list">
+    ${COLLECTIONS.map((c) => `<a href="region.html?col=${c.key}">${c.title}</a>`).join('')}</div></div>`;
   document.body.insertAdjacentHTML('afterbegin', `
   <header class="hd">
-    <div class="wrap hd-in">
+    <div class="wrap hd-top">
       <a class="logo" href="index.html"><span class="logo-mark">D</span>데이바이데이</a>
-      <nav class="nav">${nav}</nav>
       <form class="hd-search" action="region.html">
         <input name="q" placeholder="도시, 일정 검색 (예: 오사카 먹방)" value="${esc(param('q') || '')}">
         <button aria-label="검색">🔍</button>
@@ -134,7 +155,31 @@ function renderHeader() {
         <a href="#" class="btn btn-primary btn-sm" data-todo>+ 일정 등록</a>
       </div>
     </div>
+    <div class="hd-nav">
+      <div class="wrap hd-nav-in">
+        <button class="all-btn" id="allBtn" aria-expanded="false"><span class="burger"></span>전체메뉴</button>
+        <nav class="nav">
+          <div class="nav-item"><a href="region.html">베스트</a></div>
+          ${navCont}
+          <div class="nav-item"><a href="region.html?col=food">테마여행</a><div class="nav-drop">${themeCol}</div></div>
+        </nav>
+      </div>
+      <div class="mega" id="mega">
+        <div class="wrap mega-in">
+          ${CONTINENTS.map(megaColHTML).join('')}${themeCol}
+          <button class="mega-close" id="megaClose" aria-label="닫기">✕</button>
+        </div>
+      </div>
+    </div>
   </header>`);
+  const toggleMega = (open) => {
+    $('#mega').classList.toggle('open', open);
+    $('#allBtn').classList.toggle('on', open);
+    $('#allBtn').setAttribute('aria-expanded', open);
+  };
+  $('#allBtn').addEventListener('click', () => toggleMega(!$('#mega').classList.contains('open')));
+  $('#megaClose').addEventListener('click', () => toggleMega(false));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') toggleMega(false); });
   document.body.insertAdjacentHTML('beforeend', `
   <footer class="ft"><div class="wrap">
     <a class="logo" href="index.html"><span class="logo-mark">D</span>데이바이데이</a>

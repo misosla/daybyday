@@ -27,7 +27,7 @@ function staysByDay() {
 
 function heroHTML() {
   return `
-  <p class="crumb"><a href="index.html">홈</a> › <a href="region.html?country=${c.id}">${c.name}</a> › <a href="region.html?country=${c.id}&region=${r.id}">${r.name}</a></p>
+  <p class="crumb"><a href="index.html">홈</a> › <a href="${contURL(c.continent)}">${continentOf(c.id).name}</a>${c.continent === 'korea' ? '' : ` › <a href="${countryURL(c.id)}">${c.name}</a>`} › <a href="${regionURL(r)}">${r.name}</a></p>
   <div class="gallery">
     <img class="g-main" src="${img(t.id, 1200, 800)}" alt="">
     <img src="${img(t.id + '-g1', 600, 400)}" alt="">
@@ -195,7 +195,7 @@ function stayHTML() {
   const levels = BUDGETS.filter((b) => recoStays().some((x) => x.h.level === b));
   return `<section class="d-sec" id="s-stay">
     <h2>숙소 정보</h2>
-    <h3 class="sub-h">작성자가 묵은 숙소</h3>
+    ${t.stay.length ? '<h3 class="sub-h">작성자가 묵은 숙소</h3>' : '<p class="muted">당일치기 일정이라 묵은 숙소가 없어요. 1박으로 늘린다면 아래 숙소를 참고하세요.</p>'}
     <div class="stays">${t.stay.map((s, i) => `
       <div class="stay-card">
         <img src="${img(t.id + '-stay' + i, 400, 300)}" alt="">
@@ -232,19 +232,28 @@ function commentsHTML() {
   </section>`;
 }
 
-function asideHTML() {
+const domestic = c.continent === 'korea';
+const backWord = domestic ? '돌아오는 날' : '귀국일';
+
+/* 비행기로 가는 곳은 항공권 검색, 기차로 가는 국내 여행지는 KTX·SRT 예매 안내 */
+function transportBoxHTML() {
+  if (!r.airport) {
+    return `<div class="box">
+      <h3>🚄 기차 예매</h3>
+      <p class="muted sm">${esc(r.train)}까지 KTX·SRT로 이동하는 일정이에요</p>
+      <div class="f-btns">
+        <a class="btn btn-primary" href="https://www.letskorail.com" target="_blank" rel="noopener">코레일 (KTX)</a>
+        <a class="btn btn-line" href="https://etk.srail.kr" target="_blank" rel="noopener">SRT</a>
+      </div>
+      <p class="muted xs">새 창에서 예매 사이트로 이동해요. 주말·연휴는 일찍 예매하세요.</p>
+    </div>`;
+  }
   const d = new Date(); d.setDate(d.getDate() + 30);
-  return `<aside class="aside"><div class="aside-in">
-    <div class="box">
-      <p class="muted">1인 최대 예상 경비</p>
-      <p class="aside-price">${manwon(total)}</p>
-      <p class="muted sm">${durationLabel(t)} · ${t.companion} · ${monthLabel(t)} 여행 기준</p>
-      <p class="max-note">ⓘ 대략적인 최대 금액이에요. 실제와 다를 수 있어요.</p>
-    </div>
-    <div class="box">
+  const froms = AIRPORTS.filter((a) => a.code !== r.airport && !(domestic && a.code === 'ICN'));
+  return `<div class="box">
       <h3>✈️ 항공권 검색</h3>
       <p class="muted sm">${r.name}(${r.airport}) 왕복 · ${durationLabel(t)} 기준</p>
-      <label>출발 공항<select id="fFrom">${AIRPORTS.map((a) => `<option value="${a.code}">${a.name} (${a.code})</option>`).join('')}</select></label>
+      <label>출발 공항<select id="fFrom">${froms.map((a) => `<option value="${a.code}">${a.name} (${a.code})</option>`).join('')}</select></label>
       <label>출발일<input type="date" id="fDate" value="${d.toISOString().slice(0, 10)}"></label>
       <p class="muted sm" id="fRet"></p>
       <div class="f-btns">
@@ -252,7 +261,18 @@ function asideHTML() {
         <a class="btn btn-line" id="fGoogle" target="_blank" rel="noopener">구글 항공권</a>
       </div>
       <p class="muted xs">새 창에서 외부 사이트로 이동해요. 가격은 해당 사이트 기준이에요.</p>
+    </div>`;
+}
+
+function asideHTML() {
+  return `<aside class="aside"><div class="aside-in">
+    <div class="box">
+      <p class="muted">1인 최대 예상 경비</p>
+      <p class="aside-price">${manwon(total)}</p>
+      <p class="muted sm">${durationLabel(t)} · ${t.companion} · ${monthLabel(t)} 여행 기준</p>
+      <p class="max-note">ⓘ 대략적인 최대 금액이에요. 실제와 다를 수 있어요.</p>
     </div>
+    ${transportBoxHTML()}
   </div></aside>`;
 }
 
@@ -288,13 +308,15 @@ function updateFlights() {
   const ret = new Date(dep); ret.setDate(ret.getDate() + t.days - 1);
   const iso = (x) => x.toISOString().slice(0, 10);
   const yymmdd = (x) => iso(x).slice(2).replaceAll('-', '');
-  $('#fRet').textContent = `귀국일 ${iso(ret).replaceAll('-', '.')} (자동 계산)`;
+  $('#fRet').textContent = `${backWord} ${iso(ret).replaceAll('-', '.')} (자동 계산)`;
   $('#fSky').href = `https://www.skyscanner.co.kr/transport/flights/${from.toLowerCase()}/${r.airport.toLowerCase()}/${yymmdd(dep)}/${yymmdd(ret)}/`;
   $('#fGoogle').href = `https://www.google.com/travel/flights?hl=ko&q=${encodeURIComponent(`Flights to ${r.airport} from ${from} on ${iso(dep)} through ${iso(ret)}`)}`;
 }
-$('#fFrom').addEventListener('change', updateFlights);
-$('#fDate').addEventListener('change', updateFlights);
-updateFlights();
+if ($('#fFrom')) {
+  $('#fFrom').addEventListener('change', updateFlights);
+  $('#fDate').addEventListener('change', updateFlights);
+  updateFlights();
+}
 
 /* 좋아요·저장·공유·신고 */
 document.addEventListener('click', (e) => {
