@@ -321,3 +321,45 @@ ol, ul { list-style: none; }
 /* 최대 예상 금액 안내 */
 .max-note { margin-top: 10px; font-size: 12px; color: var(--ink-3); }
 .tl-meta .max { color: var(--ink); font-weight: 600; }
+
+/* 동선 근처 추천 맛집 */
+.eats { margin: 14px 0 0 100px; background: var(--bg-soft); border-radius: var(--radius); padding: 18px; }
+.eats-hd { font-size: 15px; font-weight: 800; margin-bottom: 12px; }
+.eats-hd small { font-size: 12px; color: var(--ink-3); font-weight: 500; margin-left: 6px; }
+.eats-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.eat { background: #fff; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; }
+.eat-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.eat-near { font-size: 12px; color: var(--ink-3); }
+.eat h5 { font-size: 15px; font-weight: 700; margin-top: 8px; }
+.eat-food { font-size: 13px; color: var(--accent); font-weight: 600; }
+.eat-why { font-size: 13px; color: var(--ink-2); margin-top: 4px; flex: 1; }
+.eat-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; font-size: 13px; }
+.eat-foot a { color: var(--ink-3); }
+.eat-foot a:hover { color: var(--accent); }
+
+/* 추천 숙소 */
+.sub-h { font-size: 16px; font-weight: 800; margin: 8px 0 12px; }
+.sub-h small { font-size: 13px; color: var(--ink-3); font-weight: 500; margin-left: 6px; }
+.stays + .sub-h { margin-top: 32px; }
+.reco-tabs { margin-bottom: 14px; }
+.recos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.reco { border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; display: flex; flex-direction: column; }
+.reco-img { position: relative; aspect-ratio: 16 / 9; }
+.reco-img img { width: 100%; height: 100%; object-fit: cover; }
+.reco-badge { position: absolute; left: 10px; top: 10px; background: var(--accent); color: #fff; font-size: 11px; font-weight: 700; padding: 4px 8px; border-radius: 6px; }
+.reco-badge.alt { background: var(--ink); }
+.reco-badge + .reco-badge { left: auto; right: 10px; }
+.reco-body { padding: 14px 16px 16px; display: flex; flex-direction: column; flex: 1; }
+.reco-meta { font-size: 12px; color: var(--ink-3); }
+.reco h4 { font-size: 16px; font-weight: 700; margin-top: 6px; }
+.reco-why { font-size: 13px; color: var(--ink-2); margin-top: 4px; flex: 1; }
+.reco-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13px; }
+.reco-foot b { font-size: 15px; }
+.reco-links { display: flex; gap: 12px; }
+.reco-links a { color: var(--ink-3); }
+.reco-links a:last-child { color: var(--accent); font-weight: 600; }
+
+@media (max-width: 720px) {
+  .eats { margin-left: 0; }
+  .eats-list, .recos { grid-template-columns: 1fr; }
+}

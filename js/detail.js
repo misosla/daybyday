@@ -96,6 +96,7 @@ function daysHTML() {
           <div><h3>${esc(d.title)}</h3><p>장소 ${d.places.length}곳 · 이날 최대 ${manwon(dayCost(d))} (항공·숙박 제외)</p></div>
         </header>
         <ol class="tl">${d.places.map((x, j) => placeHTML(x, `${i}-${j}`)).join('')}</ol>
+        ${nearEatsHTML(d, i)}
       </article>`).join('')}
   </section>`;
 }
@@ -135,9 +136,66 @@ function costHTML() {
   </section>`;
 }
 
+/* 그날 들르는 장소 이름에 맛집의 near 키워드가 들어 있으면 '이 동선 근처 맛집'으로 추천 */
+const usedEats = new Set(); // 같은 맛집이 여러 날에 반복 추천되지 않게
+function nearEatsHTML(d, i) {
+  const inRoute = d.places.map((x) => x.name).join(' ');
+  const list = RESTAURANTS
+    .filter((e) => e.region === t.region && !inRoute.includes(e.name) && !usedEats.has(e.name))
+    .map((e) => ({ e, hit: e.near.find((k) => inRoute.includes(k)) }))
+    .filter((x) => x.hit)
+    .slice(0, 4);
+  list.forEach(({ e }) => usedEats.add(e.name));
+  if (!list.length) return '';
+  return `<div class="eats">
+    <h4 class="eats-hd">🍽️ DAY ${i + 1} 동선 근처 추천 맛집 <small>루트에서 가까운 곳이에요</small></h4>
+    <div class="eats-list">${list.map(({ e, hit }) => `
+      <div class="eat">
+        <div class="eat-top"><span class="type food">${e.meal}</span><span class="eat-near">📍 ${esc(hit)} 근처</span></div>
+        <h5>${esc(e.name)}</h5>
+        <p class="eat-food">${esc(e.food)}</p>
+        <p class="eat-why">${esc(e.why)}</p>
+        <div class="eat-foot"><b>1인 ${maxLabel(maxOf(e.price))}</b><a href="${mapLink(e.name)}" target="_blank" rel="noopener">지도 ›</a></div>
+      </div>`).join('')}</div>
+  </div>`;
+}
+
+/* 추천 숙소: 일정 동선과 가까운 지역 → 같은 예산 → 저렴한 순 */
+function recoStays() {
+  const text = [...t.schedule.flatMap((d) => d.places.map((x) => x.name)), ...t.stay.map((s) => s.area)].join(' ');
+  const skip = ['강변', '비치', '시티', '반도'];
+  return HOTELS.filter((h) => h.region === t.region && !t.stay.some((s) => s.name === h.name))
+    .map((h) => {
+      const near = h.area.split(/[·\s]/).some((w) => w.length >= 2 && !skip.includes(w) && text.includes(w));
+      return { h, near, score: (near ? 2 : 0) + (h.level === t.budget ? 1 : 0) };
+    })
+    .sort((a, b) => b.score - a.score || a.h.price - b.h.price);
+}
+
+function recoStayHTML(level = '') {
+  const list = recoStays().filter((x) => !level || x.h.level === level);
+  return list.length ? list.slice(0, 6).map(({ h, near }, i) => `
+    <div class="reco">
+      <div class="reco-img"><img src="${img('hotel-' + h.name, 500, 340)}" alt="" loading="lazy">
+        ${near ? '<span class="reco-badge">일정 동선 근처</span>' : ''}${h.level === t.budget ? '<span class="reco-badge alt">같은 예산</span>' : ''}</div>
+      <div class="reco-body">
+        <p class="reco-meta"><span class="type stay">${esc(h.type)}</span> ${esc(h.area)} · ${h.level}</p>
+        <h4>${esc(h.name)}</h4>
+        <p class="reco-why">${esc(h.why)}</p>
+        <div class="tags">${h.tags.map((x) => `<span class="tag">${esc(x)}</span>`).join('')}</div>
+        <div class="reco-foot">
+          <span>1박 <b>${maxLabel(maxOf(h.price))}</b></span>
+          <span class="reco-links"><a href="${mapLink(h.name)}" target="_blank" rel="noopener">지도</a><a href="https://www.booking.com/searchresults.ko.html?ss=${encodeURIComponent(h.name)}" target="_blank" rel="noopener">예약 검색 ›</a></span>
+        </div>
+      </div>
+    </div>`).join('') : '<p class="muted">이 예산대의 추천 숙소가 아직 없어요.</p>';
+}
+
 function stayHTML() {
+  const levels = BUDGETS.filter((b) => recoStays().some((x) => x.h.level === b));
   return `<section class="d-sec" id="s-stay">
     <h2>숙소 정보</h2>
+    <h3 class="sub-h">작성자가 묵은 숙소</h3>
     <div class="stays">${t.stay.map((s, i) => `
       <div class="stay-card">
         <img src="${img(t.id + '-stay' + i, 400, 300)}" alt="">
@@ -145,6 +203,14 @@ function stayHTML() {
           <p class="muted">${s.nights}박 · 1박 ${maxLabel(maxOf(s.price))}</p>${s.memo ? `<p>${esc(s.memo)}</p>` : ''}
           <a href="${mapLink(s.name)}" target="_blank" rel="noopener">📍 구글 지도에서 보기</a></div>
       </div>`).join('')}</div>
+    ${recoStays().length ? `
+    <h3 class="sub-h">이 일정에 추천하는 숙소 <small>동선 근처와 같은 예산대를 먼저 보여줘요</small></h3>
+    <div class="f-chips reco-tabs">
+      <button class="chip on" data-lv="">전체</button>
+      ${levels.map((b) => `<button class="chip" data-lv="${b}">${b}</button>`).join('')}
+    </div>
+    <div class="recos" id="recos">${recoStayHTML()}</div>
+    <p class="max-note">ⓘ 추천 숙소는 예시예요. 금액은 대략적인 최대 금액이며, 예약 전 위치·가격을 꼭 확인하세요.</p>` : ''}
   </section>`;
 }
 
@@ -239,6 +305,11 @@ document.addEventListener('click', (e) => {
     a.classList.toggle('on', on);
     $('span', a).textContent = (t[k] + (on ? 1 : 0)).toLocaleString();
     toast(k === 'likes' ? (on ? '좋아요를 눌렀어요' : '좋아요를 취소했어요') : (on ? '저장한 일정에 추가했어요' : '저장을 취소했어요'));
+  }
+  const lv = e.target.closest('[data-lv]');
+  if (lv) {
+    $$('.reco-tabs .chip').forEach((x) => x.classList.toggle('on', x === lv));
+    $('#recos').innerHTML = recoStayHTML(lv.dataset.lv);
   }
   if (e.target.closest('[data-share]')) {
     navigator.clipboard?.writeText(location.href);
