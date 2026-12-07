@@ -1,0 +1,138 @@
+/* 공통 유틸 + 헤더/푸터 + 카드 렌더링 */
+
+const THEMES = ['맛집', '쇼핑', '자연·힐링', '액티비티', '문화·역사'];
+const COMPANIONS = ['혼자', '친구', '커플', '가족', '아이와 함께'];
+const BUDGETS = ['저예산', '보통', '여유'];
+const DURATIONS = ['당일치기', '1박 2일', '2박 3일', '3박 4일', '5일 이상'];
+const SEASONS = ['봄', '여름', '가을', '겨울'];
+
+/* 지역 페이지의 테마 컬렉션 (기획서 카테고리 조합으로 만든 큐레이션) */
+const COLLECTIONS = [
+  { key: 'food', title: '미식여행', icon: '🍜', desc: '먹으러 떠나는 여행, 맛집 위주 루트', test: (t) => t.themes.includes('맛집') },
+  { key: 'budget', title: '초특가 여행', icon: '💸', desc: '저예산으로 알차게 다녀온 가성비 루트', test: (t) => t.budget === '저예산' },
+  { key: 'premium', title: '고품격 여행', icon: '✨', desc: '좋은 숙소와 미식, 여유 있게 즐긴 루트', test: (t) => t.budget === '여유' },
+  { key: 'healing', title: '힐링 여행', icon: '♨️', desc: '온천, 자연, 쉬어 가는 일정', test: (t) => t.themes.includes('자연·힐링') },
+  { key: 'activity', title: '액티비티', icon: '🎢', desc: '테마파크, 체험 위주 신나는 일정', test: (t) => t.themes.includes('액티비티') },
+  { key: 'culture', title: '문화·역사', icon: '⛩️', desc: '사원, 성, 옛 거리를 걷는 일정', test: (t) => t.themes.includes('문화·역사') },
+  { key: 'kids', title: '아이와 함께', icon: '🧸', desc: '아이 컨디션에 맞춘 여유로운 동선', test: (t) => t.companion === '아이와 함께' || t.companion === '가족' },
+  { key: 'couple', title: '커플 여행', icon: '💑', desc: '기념일, 허니문 추천 일정', test: (t) => t.companion === '커플' },
+  { key: 'solo', title: '나 혼자 여행', icon: '🎒', desc: '혼자라서 더 자유로운 루트', test: (t) => t.companion === '혼자' },
+];
+
+const TYPE_META = {
+  맛집: { icon: '🍽️', cls: 'food' },
+  관광: { icon: '📸', cls: 'sight' },
+  숙소: { icon: '🏨', cls: 'stay' },
+  이동: { icon: '✈️', cls: 'move' },
+  쇼핑: { icon: '🛍️', cls: 'shop' },
+  체험: { icon: '🎟️', cls: 'act' },
+  액티비티: { icon: '🎢', cls: 'act' },
+};
+
+const $ = (sel, el = document) => el.querySelector(sel);
+const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
+const param = (k) => new URLSearchParams(location.search).get(k);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const won = (n) => n.toLocaleString('ko-KR') + '원';
+const manwon = (n) => (n >= 10000 ? Math.round(n / 10000).toLocaleString('ko-KR') + '만원' : won(n));
+
+/* 임시 이미지: 시드 기반 고정 사진. 실제 서비스에서는 사용자가 올린 사진으로 대체 */
+const img = (seed, w = 800, h = 600) => `https://picsum.photos/seed/${encodeURIComponent(seed)}/${w}/${h}`;
+
+const region = (id) => REGIONS.find((r) => r.id === id);
+const country = (id) => COUNTRIES.find((c) => c.id === id);
+const trip = (id) => TRIPS.find((t) => t.id === id);
+const totalCost = (t) => Object.values(t.cost).reduce((a, b) => a + b, 0);
+const durationLabel = (t) => (t.nights === 0 ? '당일치기' : `${t.nights}박 ${t.days}일`);
+const durationBucket = (t) => (t.nights === 0 ? '당일치기' : t.days >= 5 ? '5일 이상' : `${t.nights}박 ${t.days}일`);
+const monthNum = (t) => Number(t.month.split('-')[1]);
+const monthLabel = (t) => `${t.month.split('-')[0]}년 ${monthNum(t)}월`;
+const season = (t) => { const m = monthNum(t); return m >= 3 && m <= 5 ? '봄' : m >= 6 && m <= 8 ? '여름' : m >= 9 && m <= 11 ? '가을' : '겨울'; };
+const placeCount = (t) => t.schedule.reduce((a, d) => a + d.places.filter((x) => x.type !== '이동').length, 0);
+
+/* 좋아요·저장 (프로토타입: 브라우저 localStorage) */
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem('dbd:' + k)) || []; } catch { return []; } },
+  set(k, v) { localStorage.setItem('dbd:' + k, JSON.stringify(v)); },
+  has(k, id) { return this.get(k).includes(id); },
+  toggle(k, id) { const a = this.get(k); const i = a.indexOf(id); i >= 0 ? a.splice(i, 1) : a.push(id); this.set(k, a); return i < 0; },
+};
+
+function cardHTML(t, opts = {}) {
+  const r = region(t.region);
+  const c = country(r.country);
+  const saved = store.has('saves', t.id);
+  return `
+  <a class="card" href="detail.html?id=${t.id}">
+    <div class="card-img">
+      <img src="${img(t.id, 600, 450)}" alt="" loading="lazy">
+      <span class="card-badge">${durationLabel(t)}</span>
+      ${opts.rank ? `<span class="card-rank">${opts.rank}</span>` : ''}
+      <button class="card-save ${saved ? 'on' : ''}" data-save="${t.id}" aria-label="저장">${saved ? '★' : '☆'}</button>
+    </div>
+    <div class="card-body">
+      <p class="card-loc">${c.name} · ${r.name}</p>
+      <h3 class="card-title">${esc(t.title)}</h3>
+      <p class="card-sum">${esc(t.summary)}</p>
+      <div class="tags">${t.themes.map((x) => `<span class="tag">#${x}</span>`).join('')}<span class="tag">#${t.companion}</span></div>
+      <div class="card-foot">
+        <span class="card-cost">1인 <b>${manwon(totalCost(t))}</b></span>
+        <span class="card-meta">♥ ${t.likes.toLocaleString()} · ${monthNum(t)}월 여행</span>
+      </div>
+    </div>
+  </a>`;
+}
+
+function bindCardSave(root = document) {
+  root.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-save]');
+    if (!b) return;
+    e.preventDefault();
+    const on = store.toggle('saves', b.dataset.save);
+    b.classList.toggle('on', on);
+    b.textContent = on ? '★' : '☆';
+    toast(on ? '저장한 일정에 추가했어요' : '저장을 취소했어요');
+  });
+}
+
+function toast(msg) {
+  let el = $('.toast');
+  if (!el) { el = document.createElement('div'); el.className = 'toast'; document.body.appendChild(el); }
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove('show'), 1800);
+}
+
+function renderHeader() {
+  const nav = COUNTRIES.map((c) => {
+    const subs = REGIONS.filter((r) => r.country === c.id);
+    return `<div class="nav-item"><a href="region.html?country=${c.id}">${c.name}</a>
+      <div class="nav-drop">${subs.map((r) => `<a href="region.html?country=${c.id}&region=${r.id}">${r.name}</a>`).join('')}</div></div>`;
+  }).join('');
+  document.body.insertAdjacentHTML('afterbegin', `
+  <header class="hd">
+    <div class="wrap hd-in">
+      <a class="logo" href="index.html"><span class="logo-mark">D</span>데이바이데이</a>
+      <nav class="nav">${nav}</nav>
+      <form class="hd-search" action="region.html">
+        <input name="q" placeholder="도시, 일정 검색 (예: 오사카 먹방)" value="${esc(param('q') || '')}">
+        <button aria-label="검색">🔍</button>
+      </form>
+      <div class="hd-right">
+        <a href="#" class="hd-link" data-todo>로그인</a>
+        <a href="#" class="btn btn-primary btn-sm" data-todo>+ 일정 등록</a>
+      </div>
+    </div>
+  </header>`);
+  document.body.insertAdjacentHTML('beforeend', `
+  <footer class="ft"><div class="wrap">
+    <a class="logo" href="index.html"><span class="logo-mark">D</span>데이바이데이</a>
+    <p>실제 여행자들이 다녀온 일자별 여행 루트를 모아 보는 곳</p>
+    <p class="ft-note">프로토타입 · 사진은 임시 이미지이며 실제 장소와 다를 수 있어요.</p>
+  </div></footer>`);
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('[data-todo]')) { e.preventDefault(); toast('회원 기능은 다음 단계에서 만들어요'); }
+  });
+}
+renderHeader();
