@@ -34,7 +34,17 @@ const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
 const param = (k) => new URLSearchParams(location.search).get(k);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const won = (n) => n.toLocaleString('ko-KR') + '원';
-const manwon = (n) => (n >= 10000 ? Math.round(n / 10000).toLocaleString('ko-KR') + '만원' : won(n));
+const manwon = (n) => (n >= 10000 ? (Math.round(n / 1000) / 10).toLocaleString('ko-KR') + '만원' : won(n));
+
+/* 최대 예상 금액: 추정치에 20% 여유를 더하고 보기 좋은 단위로 올림 (참고용, 실제 가격 조회 아님) */
+const maxOf = (n) => {
+  if (!n) return 0;
+  const v = n * 1.2;
+  const step = v < 50000 ? 5000 : v < 300000 ? 10000 : v < 1000000 ? 50000 : 100000;
+  return Math.ceil(v / step) * step;
+};
+const maxLabel = (n) => `최대 ${manwon(n)}`;
+const MAX_NOTE = '여행자가 쓴 금액에 여유를 더한 대략적인 최대 예상 금액이에요. 시기·환율에 따라 달라질 수 있어요.';
 
 /* 임시 이미지: 시드 기반 고정 사진. 실제 서비스에서는 사용자가 올린 사진으로 대체 */
 const img = (seed, w = 800, h = 600) => `https://picsum.photos/seed/${encodeURIComponent(seed)}/${w}/${h}`;
@@ -42,7 +52,7 @@ const img = (seed, w = 800, h = 600) => `https://picsum.photos/seed/${encodeURIC
 const region = (id) => REGIONS.find((r) => r.id === id);
 const country = (id) => COUNTRIES.find((c) => c.id === id);
 const trip = (id) => TRIPS.find((t) => t.id === id);
-const totalCost = (t) => Object.values(t.cost).reduce((a, b) => a + b, 0);
+const totalCost = (t) => Object.values(t.cost).reduce((a, b) => a + maxOf(b), 0);
 const durationLabel = (t) => (t.nights === 0 ? '당일치기' : `${t.nights}박 ${t.days}일`);
 const durationBucket = (t) => (t.nights === 0 ? '당일치기' : t.days >= 5 ? '5일 이상' : `${t.nights}박 ${t.days}일`);
 const monthNum = (t) => Number(t.month.split('-')[1]);
@@ -76,7 +86,7 @@ function cardHTML(t, opts = {}) {
       <p class="card-sum">${esc(t.summary)}</p>
       <div class="tags">${t.themes.map((x) => `<span class="tag">#${x}</span>`).join('')}<span class="tag">#${t.companion}</span></div>
       <div class="card-foot">
-        <span class="card-cost">1인 <b>${manwon(totalCost(t))}</b></span>
+        <span class="card-cost">1인 최대 <b>${manwon(totalCost(t))}</b></span>
         <span class="card-meta">♥ ${t.likes.toLocaleString()} · ${monthNum(t)}월 여행</span>
       </div>
     </div>

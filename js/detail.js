@@ -12,7 +12,7 @@ document.title = `${t.title} | 데이바이데이`;
 
 const total = totalCost(t);
 const mapLink = (name) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${name} ${r.name}`)}`;
-const dayCost = (d) => d.places.reduce((a, x) => a + x.cost, 0);
+const dayCost = (d) => d.places.reduce((a, x) => a + maxOf(x.cost), 0);
 
 /* 일차별 숙박: 그날 '숙소' 장소 → 없으면 전날 숙소 유지, 마지막 날은 귀국 */
 function staysByDay() {
@@ -60,7 +60,7 @@ function headHTML() {
     <div><small>여행 시기</small><b>${monthLabel(t)}</b></div>
     <div><small>동행</small><b>${t.companion}</b></div>
     <div><small>예산</small><b>${t.budget}</b></div>
-    <div><small>1인 총경비</small><b class="accent">${manwon(total)}</b></div>
+    <div><small>1인 최대 예상 경비</small><b class="accent">${manwon(total)}</b></div>
     <div><small>방문 장소</small><b>${placeCount(t)}곳</b></div>
   </div>`;
 }
@@ -93,7 +93,7 @@ function daysHTML() {
       <article class="day" id="day${i + 1}">
         <header class="day-hd">
           <span class="day-num">DAY<b>${i + 1}</b></span>
-          <div><h3>${esc(d.title)}</h3><p>장소 ${d.places.length}곳 · 이날 쓴 비용 ${won(dayCost(d))}</p></div>
+          <div><h3>${esc(d.title)}</h3><p>장소 ${d.places.length}곳 · 이날 최대 ${manwon(dayCost(d))} (항공·숙박 제외)</p></div>
         </header>
         <ol class="tl">${d.places.map((x, j) => placeHTML(x, `${i}-${j}`)).join('')}</ol>
       </article>`).join('')}
@@ -112,7 +112,7 @@ function placeHTML(x, key) {
         <h4>${esc(x.name)}</h4>
         ${x.memo ? `<p class="tl-memo">💡 ${esc(x.memo)}</p>` : ''}
         <div class="tl-meta">
-          ${x.cost ? `<span>💰 ${won(x.cost)}</span>` : ''}
+          ${x.cost ? `<span class="max">💰 ${maxLabel(maxOf(x.cost))}</span>` : ''}
           <a href="${mapLink(x.name)}" target="_blank" rel="noopener">📍 구글 지도에서 보기</a>
         </div>
       </div>
@@ -123,14 +123,15 @@ function placeHTML(x, key) {
 }
 
 function costHTML() {
-  const entries = Object.entries(t.cost).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+  const entries = Object.entries(t.cost).map(([k, v]) => [k, maxOf(v)]).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
   const max = entries[0][1];
   return `<section class="d-sec" id="s-cost">
-    <h2>여행 경비 <small>1인 기준</small></h2>
+    <h2>최대 예상 경비 <small>1인 기준 · 참고용</small></h2>
     <div class="cost-box">
-      <div class="cost-total"><small>총경비</small><b>${won(total)}</b><p>항공 제외 하루 평균 ${won(Math.round((total - (t.cost.항공 || 0)) / t.days))}</p></div>
-      <ul class="bars">${entries.map(([k, v]) => `<li><span class="bar-k">${k}</span><span class="bar"><i style="width:${(v / max) * 100}%"></i></span><span class="bar-v">${won(v)}<em>${Math.round((v / total) * 100)}%</em></span></li>`).join('')}</ul>
+      <div class="cost-total"><small>이 정도면 충분해요</small><b>${maxLabel(total)}</b><p>항공 제외 하루 최대 ${manwon(Math.ceil((total - maxOf(t.cost.항공 || 0)) / t.days / 10000) * 10000)}</p></div>
+      <ul class="bars">${entries.map(([k, v]) => `<li><span class="bar-k">${k}</span><span class="bar"><i style="width:${(v / max) * 100}%"></i></span><span class="bar-v">${manwon(v)}<em>${Math.round((v / total) * 100)}%</em></span></li>`).join('')}</ul>
     </div>
+    <p class="max-note">ⓘ ${MAX_NOTE}</p>
   </section>`;
 }
 
@@ -141,7 +142,7 @@ function stayHTML() {
       <div class="stay-card">
         <img src="${img(t.id + '-stay' + i, 400, 300)}" alt="">
         <div><span class="type stay">${esc(s.area)}</span><h4>${esc(s.name)}</h4>
-          <p class="muted">${s.nights}박 · 1박 ${won(s.price)}</p>${s.memo ? `<p>${esc(s.memo)}</p>` : ''}
+          <p class="muted">${s.nights}박 · 1박 ${maxLabel(maxOf(s.price))}</p>${s.memo ? `<p>${esc(s.memo)}</p>` : ''}
           <a href="${mapLink(s.name)}" target="_blank" rel="noopener">📍 구글 지도에서 보기</a></div>
       </div>`).join('')}</div>
   </section>`;
@@ -169,9 +170,10 @@ function asideHTML() {
   const d = new Date(); d.setDate(d.getDate() + 30);
   return `<aside class="aside"><div class="aside-in">
     <div class="box">
-      <p class="muted">1인 총경비</p>
-      <p class="aside-price">${won(total)}</p>
-      <p class="muted sm">${durationLabel(t)} · ${t.companion} · ${monthLabel(t)}</p>
+      <p class="muted">1인 최대 예상 경비</p>
+      <p class="aside-price">${manwon(total)}</p>
+      <p class="muted sm">${durationLabel(t)} · ${t.companion} · ${monthLabel(t)} 여행 기준</p>
+      <p class="max-note">ⓘ 대략적인 최대 금액이에요. 실제와 다를 수 있어요.</p>
     </div>
     <div class="box">
       <h3>✈️ 항공권 검색</h3>
