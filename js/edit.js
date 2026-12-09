@@ -1,0 +1,372 @@
+/* 일정 올리기 / 수정
+ * 서버 연결 전이라 이 브라우저(localStorage)에 저장. 내가 올린 일정만 수정·삭제 가능.
+ * 폼은 draft(작성 중인 일정)로 그리고, 장소 추가·삭제·순서 변경 때는 화면 값을 draft에 모은 뒤 다시 그림. */
+
+const PLACE_TYPES = ['관광', '맛집', '카페', '쇼핑', '숙소', '체험', '이동'];
+const COST_KEYS = ['항공', '숙소', '식비', '교통', '입장·체험', '쇼핑'];
+const editId = param('id');
+const editing = editId ? myStore.trips().find((x) => x.id === editId) : null;
+
+const blankPlace = () => ({ time: '', type: '관광', name: '', memo: '', cost: '', move: '', photo: '' });
+const blankDay = () => ({ title: '', places: [blankPlace()] });
+
+let draft = editing ? withBlankRows(JSON.parse(JSON.stringify(editing))) : {
+  title: '', summary: '', cover: '', region: '', nights: 2, days: 3, month: '',
+  themes: [], companion: '', budget: '', cost: {}, stay: [], tips: [], review: '',
+  schedule: [blankDay(), blankDay(), blankDay()],
+};
+let newRegion = null; // '직접 입력'으로 만든 지역 { country, name }
+
+/* 수정할 때 장소가 없는 날은 빈 입력 칸을 하나 넣어 둠 */
+function withBlankRows(tr) {
+  tr.schedule.forEach((d) => { if (!d.places.length) d.places.push(blankPlace()); });
+  return tr;
+}
+
+/* ── 사진: 큰 사진은 줄여서 저장 (브라우저 저장 공간이 작아서) ── */
+function compress(file, max) {
+  return new Promise((resolve, reject) => {
+    const fr = new FileReader();
+    fr.onload = () => {
+      const im = new Image();
+      im.onload = () => {
+        const s = Math.min(1, max / Math.max(im.width, im.height));
+        const cv = document.createElement('canvas');
+        cv.width = Math.round(im.width * s);
+        cv.height = Math.round(im.height * s);
+        cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
+        resolve(cv.toDataURL('image/jpeg', 0.8));
+      };
+      im.onerror = reject;
+      im.src = fr.result;
+    };
+    fr.onerror = reject;
+    fr.readAsDataURL(file);
+  });
+}
+
+/* ── 지역 선택 (대륙 → 나라 → 지역) ── */
+function regionPick() {
+  const r = draft.region && region(draft.region);
+  const cId = newRegion ? newRegion.country : r ? r.country : (draft._country || '');
+  const contId = cId ? country(cId).continent : (draft._cont || '');
+  const opt = (v, label, sel) => `<option value="${v}" ${sel ? 'selected' : ''}>${label}</option>`;
+  return `
+    <div class="ed-row3">
+      <select id="fCont"><option value="">대륙</option>${CONTINENTS.map((x) => opt(x.id, x.name, x.id === contId)).join('')}</select>
+      <select id="fCountry" ${contId ? '' : 'disabled'}><option value="">나라</option>${contId ? countriesOf(contId).map((x) => opt(x.id, x.name, x.id === cId)).join('') : ''}</select>
+      <select id="fRegion" ${cId ? '' : 'disabled'}><option value="">지역</option>${cId ? regionsOf(cId).map((x) => opt(x.id, x.name, !newRegion && x.id === draft.region)).join('') : ''}${cId ? opt('__new', '+ 목록에 없으면 직접 입력', !!newRegion) : ''}</select>
+    </div>
+    ${newRegion ? `<input id="fNewRegion" class="ed-mt" placeholder="지역 이름 (예: 파리, 삿포로)" value="${esc(newRegion.name)}">` : ''}`;
+}
+
+function chips(name, items, selected, multi) {
+  return `<div class="f-chips">${items.map((v) => `
+    <label class="chip ${(multi ? selected.includes(v) : selected === v) ? 'on' : ''}">
+      <input type="${multi ? 'checkbox' : 'radio'}" name="${name}" value="${v}" ${(multi ? selected.includes(v) : selected === v) ? 'checked' : ''} hidden>${v}
+    </label>`).join('')}</div>`;
+}
+
+function placeHTML(x, d, j, n) {
+  return `<li class="ed-place" data-d="${d}" data-j="${j}">
+    <div class="ed-place-hd">
+      <span class="ed-num">${j + 1}</span>
+      <div class="ed-place-btns">
+        <button type="button" data-move="-1" ${j === 0 ? 'disabled' : ''} aria-label="위로">↑</button>
+        <button type="button" data-move="1" ${j === n - 1 ? 'disabled' : ''} aria-label="아래로">↓</button>
+        <button type="button" data-del-place aria-label="장소 삭제">삭제</button>
+      </div>
+    </div>
+    <div class="ed-grid">
+      <label class="ed-f"><span>시간</span><input type="time" name="time" value="${esc(x.time)}"></label>
+      <label class="ed-f"><span>종류</span><select name="type">${PLACE_TYPES.map((v) => `<option ${v === x.type ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+      <label class="ed-f ed-span2"><span>장소 이름 <em>*</em></span><input name="name" value="${esc(x.name)}" placeholder="예: 도톤보리"></label>
+      <label class="ed-f ed-span4"><span>메모·팁</span><textarea name="memo" rows="2" placeholder="가 보니 어땠는지, 알아두면 좋은 점">${esc(x.memo)}</textarea></label>
+      <label class="ed-f"><span>최대 금액 (1인, 원)</span><input type="number" name="cost" min="0" step="1000" value="${esc(x.cost || '')}" placeholder="0"></label>
+      <label class="ed-f ed-span2"><span>다음 장소까지 이동</span><input name="move" value="${esc(x.move)}" placeholder="예: 지하철 10분"></label>
+      <div class="ed-f"><span>사진</span>
+        <div class="ed-photo-sm">${x.photo ? `<img src="${x.photo}" alt=""><button type="button" data-clear-photo>지우기</button>` : `<label class="ed-file-sm">사진 선택<input type="file" accept="image/*" data-place-photo hidden></label>`}</div>
+        <input type="hidden" name="photo" value="${x.photo || ''}">
+      </div>
+    </div>
+  </li>`;
+}
+
+function dayHTML(day, d) {
+  return `<div class="ed-day" data-d="${d}">
+    <div class="ed-day-hd"><span class="day-num">DAY<b>${d + 1}</b></span>
+      <input name="dayTitle" value="${esc(day.title)}" placeholder="${d + 1}일차 제목 (예: 도착 & 미나미 먹방)"></div>
+    <ol class="ed-places">${day.places.map((x, j) => placeHTML(x, d, j, day.places.length)).join('')}</ol>
+    <button type="button" class="btn btn-line btn-sm" data-add-place="${d}">+ 장소 추가</button>
+  </div>`;
+}
+
+function stayRowHTML(s, i) {
+  return `<div class="ed-stay" data-i="${i}">
+    <input name="sName" value="${esc(s.name)}" placeholder="숙소 이름">
+    <input name="sArea" value="${esc(s.area)}" placeholder="동네 (예: 난바)">
+    <input type="number" name="sNights" min="1" value="${esc(s.nights || 1)}" aria-label="박 수"><span class="muted sm">박</span>
+    <input type="number" name="sPrice" min="0" step="1000" value="${esc(s.price || '')}" placeholder="1박 최대 금액">
+    <input name="sMemo" value="${esc(s.memo)}" placeholder="한 줄 메모">
+    <button type="button" data-del-stay="${i}" aria-label="숙소 삭제">삭제</button>
+  </div>`;
+}
+
+function render() {
+  document.title = `${editing ? '일정 수정' : '일정 올리기'} | 데이바이데이`;
+  $('#editor').innerHTML = `
+  <div class="ed-head">
+    <h1>${editing ? '일정 수정' : '일정 올리기'}</h1>
+    <p class="muted">로그인 기능 전이라 이 브라우저에만 저장돼요. <em class="req">*</em> 표시는 꼭 입력해 주세요.</p>
+  </div>
+  <form id="edForm" novalidate>
+    <section class="ed-sec">
+      <h2>기본 정보</h2>
+      <label class="ed-f"><span>제목 <em>*</em></span><input id="fTitle" value="${esc(draft.title)}" placeholder="예: 오사카 3박 4일 먹방 루트" maxlength="60"></label>
+      <div class="ed-f"><span>대표 사진 <em>*</em> <small>목록 카드에 크게 보여요</small></span>
+        <div class="ed-cover" id="fCoverBox">${draft.cover ? `<img src="${draft.cover}" alt=""><button type="button" class="btn btn-line btn-sm" data-clear-cover>다른 사진으로</button>` : `<label class="ed-file">사진 선택<input type="file" id="fCover" accept="image/*" hidden></label>`}</div>
+      </div>
+      <div class="ed-f"><span>지역 <em>*</em></span><div id="fRegionBox">${regionPick()}</div></div>
+      <div class="ed-row3">
+        <label class="ed-f"><span>기간 <em>*</em></span>
+          <select id="fNights">${Array.from({ length: 15 }, (_, n) => `<option value="${n}" ${n === draft.nights ? 'selected' : ''}>${n === 0 ? '당일치기' : n + '박'}</option>`).join('')}</select></label>
+        <label class="ed-f"><span>일수</span>
+          <select id="fDays">${[draft.nights + 1, draft.nights + 2].map((n) => `<option value="${n}" ${n === draft.days ? 'selected' : ''}>${n}일${n === draft.nights + 2 ? ' (밤 비행기)' : ''}</option>`).join('')}</select></label>
+        <label class="ed-f"><span>여행 시기 <em>*</em></span><input type="month" id="fMonth" value="${esc(draft.month)}"></label>
+      </div>
+      <label class="ed-f"><span>한 줄 소개</span><input id="fSummary" value="${esc(draft.summary)}" placeholder="예: 하루 다섯 끼, 걸어서 다닌 미나미 위주 일정" maxlength="80"></label>
+    </section>
+
+    <section class="ed-sec">
+      <h2>카테고리</h2>
+      <div class="ed-f"><span>테마 <small>여러 개 고를 수 있어요</small></span>${chips('themes', THEMES, draft.themes, true)}</div>
+      <div class="ed-f"><span>동행 <em>*</em></span>${chips('companion', COMPANIONS, draft.companion)}</div>
+      <div class="ed-f"><span>예산 <em>*</em></span>${chips('budget', BUDGETS, draft.budget)}</div>
+    </section>
+
+    <section class="ed-sec">
+      <h2>날짜별 일정</h2>
+      <p class="muted sm">하루에 다닌 곳을 순서대로 적어 주세요. 장소 이름만 적어도 괜찮아요.</p>
+      ${draft.schedule.map(dayHTML).join('')}
+    </section>
+
+    <section class="ed-sec">
+      <h2>숙소 <small>선택</small></h2>
+      <div id="stays">${draft.stay.map(stayRowHTML).join('')}</div>
+      <button type="button" class="btn btn-line btn-sm" data-add-stay>+ 숙소 추가</button>
+    </section>
+
+    <section class="ed-sec">
+      <h2>경비 <small>선택 · 1인 최대 금액</small></h2>
+      <div class="ed-costs">${COST_KEYS.map((k) => `<label class="ed-f"><span>${k}</span><input type="number" min="0" step="1000" name="cost" data-k="${k}" value="${esc(draft.cost[k] || '')}" placeholder="0"></label>`).join('')}</div>
+    </section>
+
+    <section class="ed-sec">
+      <h2>팁과 후기 <small>선택</small></h2>
+      <label class="ed-f"><span>팁 <small>한 줄에 하나씩</small></span><textarea id="fTips" rows="4" placeholder="예: 인기 맛집은 오픈 30분 전 도착">${esc((draft.tips || []).join('\n'))}</textarea></label>
+      <label class="ed-f"><span>전체 후기</span><textarea id="fReview" rows="4">${esc(draft.review)}</textarea></label>
+    </section>
+
+    <div class="ed-bar">
+      <div class="wrap ed-bar-in">
+        ${editing ? '<button type="button" class="btn btn-line ed-del" data-delete>삭제</button>' : ''}
+        <a class="btn btn-line" href="${editing ? `detail.html?id=${editing.id}` : 'index.html'}">취소</a>
+        <button class="btn btn-primary">${editing ? '수정 완료' : '올리기'}</button>
+      </div>
+    </div>
+  </form>`;
+}
+
+/* ── 화면 값 → draft ── */
+function collect() {
+  draft.title = $('#fTitle').value.trim();
+  draft.summary = $('#fSummary').value.trim();
+  draft.month = $('#fMonth').value;
+  draft._cont = $('#fCont').value;
+  draft._country = $('#fCountry').value;
+  const regVal = $('#fRegion').value;
+  if (regVal && regVal !== '__new') { draft.region = regVal; newRegion = null; }
+  if (!regVal && !newRegion) draft.region = '';
+  if (newRegion) newRegion.name = $('#fNewRegion')?.value.trim() || '';
+  draft.themes = $$('input[name="themes"]:checked').map((x) => x.value);
+  draft.companion = $('input[name="companion"]:checked')?.value || '';
+  draft.budget = $('input[name="budget"]:checked')?.value || '';
+  draft.schedule = $$('.ed-day').map((dayEl) => ({
+    title: $('input[name="dayTitle"]', dayEl).value.trim(),
+    places: $$('.ed-place', dayEl).map((el) => {
+      const v = (n) => $(`[name="${n}"]`, el).value;
+      return { time: v('time'), type: v('type'), name: v('name').trim(), memo: v('memo').trim(), cost: v('cost'), move: v('move').trim(), photo: v('photo') };
+    }),
+  }));
+  draft.stay = $$('.ed-stay').map((el) => {
+    const v = (n) => $(`[name="${n}"]`, el).value;
+    return { name: v('sName').trim(), area: v('sArea').trim(), nights: Number(v('sNights')) || 1, price: Number(v('sPrice')) || 0, memo: v('sMemo').trim() };
+  });
+  draft.cost = {};
+  $$('input[name="cost"][data-k]').forEach((x) => { if (Number(x.value) > 0) draft.cost[x.dataset.k] = Number(x.value); });
+  draft.tips = $('#fTips').value.split('\n').map((x) => x.trim()).filter(Boolean);
+  draft.review = $('#fReview').value.trim();
+}
+
+/* 다시 그리기만 함. 화면 값은 호출하는 쪽에서 먼저 collect()로 모아 둘 것 */
+function rerender() {
+  const y = scrollY;
+  render();
+  scrollTo(0, y);
+}
+
+/* 기간을 바꾸면 날짜 칸 수를 맞춤 (줄어들 때 적어 둔 내용이 있으면 확인) */
+function setDays(days) {
+  collect();
+  const cur = draft.schedule.length;
+  if (days < cur) {
+    const lost = draft.schedule.slice(days).some((d) => d.title || d.places.some((x) => x.name));
+    if (lost && !confirm(`${days + 1}일차 이후에 적어 둔 내용이 지워져요. 계속할까요?`)) return false;
+    draft.schedule = draft.schedule.slice(0, days);
+  }
+  while (draft.schedule.length < days) draft.schedule.push(blankDay());
+  draft.days = days;
+  return true;
+}
+
+/* ── 검사 & 저장 ── */
+function validate() {
+  $$('.ed-err').forEach((x) => x.classList.remove('ed-err'));
+  const errs = [];
+  const mark = (el, msg) => { el.classList.add('ed-err'); errs.push({ el, msg }); };
+  if (!draft.title) mark($('#fTitle'), '제목을 입력해 주세요');
+  if (!draft.cover) mark($('#fCoverBox'), '대표 사진을 골라 주세요');
+  if (newRegion ? !newRegion.name : !draft.region) mark($('#fRegionBox'), '지역을 골라 주세요');
+  if (!draft.month) mark($('#fMonth'), '여행 시기를 입력해 주세요');
+  if (!draft.companion) mark($('input[name="companion"]').closest('.ed-f'), '동행을 골라 주세요');
+  if (!draft.budget) mark($('input[name="budget"]').closest('.ed-f'), '예산을 골라 주세요');
+  $$('.ed-place').forEach((el) => {
+    const filled = ['time', 'memo', 'cost', 'move', 'photo'].some((n) => $(`[name="${n}"]`, el).value);
+    const name = $('[name="name"]', el);
+    if (filled && !name.value.trim()) mark(name, '장소 이름을 입력해 주세요');
+  });
+  if (!draft.schedule.some((d) => d.places.some((x) => x.name))) mark($('.ed-place [name="name"]'), '장소를 하나 이상 입력해 주세요');
+  if (errs.length) {
+    errs[0].el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    toast(errs[0].msg);
+  }
+  return !errs.length;
+}
+
+function save() {
+  collect();
+  if (!validate()) return;
+
+  const regions = myStore.regions();
+  let regionId = draft.region;
+  if (newRegion) {
+    regionId = 'my-r-' + Date.now();
+    regions.push({ id: regionId, country: newRegion.country, name: newRegion.name, en: '', airport: null, intro: '' });
+  }
+  const trips = myStore.trips();
+  const id = editing ? editing.id : 'my-' + Date.now();
+  const trip = {
+    id, region: regionId, mine: true,
+    title: draft.title, summary: draft.summary, cover: draft.cover,
+    nights: draft.nights, days: draft.days, month: draft.month,
+    themes: draft.themes, companion: draft.companion, budget: draft.budget,
+    author: { name: '나', trips: trips.length + (editing ? 0 : 1) },
+    likes: editing ? editing.likes : 0, saves: editing ? editing.saves : 0,
+    createdAt: editing ? editing.createdAt : new Date().toISOString().slice(0, 10),
+    cost: draft.cost,
+    stay: draft.stay.filter((s) => s.name),
+    schedule: draft.schedule.map((d, i) => ({
+      title: d.title || `${i + 1}일차`,
+      places: d.places.filter((x) => x.name).map((x) => ({ ...x, cost: Number(x.cost) || 0 })),
+    })),
+    tips: draft.tips, review: draft.review,
+    comments: editing ? editing.comments || [] : [],
+  };
+  const next = editing ? trips.map((x) => (x.id === id ? trip : x)) : [trip, ...trips];
+  try {
+    myStore.write('mytrips', next);
+    myStore.write('myregions', regions);
+  } catch {
+    toast('사진 용량이 커서 저장하지 못했어요. 사진 수를 줄여 주세요.');
+    return;
+  }
+  location.href = `detail.html?id=${id}&saved=1`;
+}
+
+/* ── 이벤트 ── */
+document.addEventListener('change', async (e) => {
+  const el = e.target;
+  if (el.id === 'fCover' && el.files[0]) {
+    collect();
+    draft.cover = await compress(el.files[0], 1400);
+    rerender();
+  } else if (el.matches('[data-place-photo]') && el.files[0]) {
+    const box = el.closest('.ed-place');
+    $('[name="photo"]', box).value = await compress(el.files[0], 800);
+    collect();
+    rerender();
+  } else if (el.id === 'fCont') {
+    draft._cont = el.value; draft._country = ''; draft.region = ''; newRegion = null;
+    $('#fRegionBox').innerHTML = regionPick();
+  } else if (el.id === 'fCountry') {
+    draft._country = el.value; draft.region = ''; newRegion = null;
+    $('#fRegionBox').innerHTML = regionPick();
+  } else if (el.id === 'fRegion') {
+    if (el.value === '__new') {
+      newRegion = { country: $('#fCountry').value, name: '' }; draft.region = '';
+      $('#fRegionBox').innerHTML = regionPick();
+      $('#fNewRegion').focus();
+    } else { newRegion = null; draft.region = el.value; }
+  } else if (el.id === 'fNights') {
+    const n = Number(el.value);
+    if (setDays(n + 1)) { draft.nights = n; rerender(); } else el.value = draft.nights;
+  } else if (el.id === 'fDays') {
+    if (setDays(Number(el.value))) rerender(); else el.value = draft.days;
+  } else if (el.name === 'themes' || el.name === 'companion' || el.name === 'budget') {
+    $$(`input[name="${el.name}"]`).forEach((x) => x.closest('.chip').classList.toggle('on', x.checked));
+  }
+});
+
+document.addEventListener('click', (e) => {
+  const t = e.target;
+  const place = t.closest('.ed-place');
+  if (t.closest('[data-add-place]')) {
+    collect(); draft.schedule[Number(t.closest('[data-add-place]').dataset.addPlace)].places.push(blankPlace()); rerender();
+  } else if (t.closest('[data-move]') && place) {
+    collect();
+    const ps = draft.schedule[place.dataset.d].places;
+    const j = Number(place.dataset.j); const k = j + Number(t.closest('[data-move]').dataset.move);
+    [ps[j], ps[k]] = [ps[k], ps[j]];
+    rerender();
+  } else if (t.closest('[data-del-place]') && place) {
+    collect();
+    const ps = draft.schedule[place.dataset.d].places;
+    ps.splice(Number(place.dataset.j), 1);
+    if (!ps.length) ps.push(blankPlace());
+    rerender();
+  } else if (t.closest('[data-clear-photo]') && place) {
+    $('[name="photo"]', place).value = ''; collect(); rerender();
+  } else if (t.closest('[data-clear-cover]')) {
+    collect(); draft.cover = ''; rerender();
+  } else if (t.closest('[data-add-stay]')) {
+    collect(); draft.stay.push({ name: '', area: '', nights: 1, price: '', memo: '' }); rerender();
+  } else if (t.closest('[data-del-stay]')) {
+    collect(); draft.stay.splice(Number(t.closest('[data-del-stay]').dataset.delStay), 1); rerender();
+  } else if (t.closest('[data-delete]') && editing) {
+    if (!confirm('이 일정을 삭제할까요? 되돌릴 수 없어요.')) return;
+    myStore.write('mytrips', myStore.trips().filter((x) => x.id !== editing.id));
+    location.href = 'my.html?deleted=1';
+  }
+});
+
+document.addEventListener('submit', (e) => {
+  if (e.target.id !== 'edForm') return;
+  e.preventDefault();
+  save();
+});
+
+if (editId && !editing) {
+  $('#editor').innerHTML = `<div class="empty"><p>내가 올린 일정만 수정할 수 있어요.</p><a class="btn btn-line" href="index.html">홈으로</a></div>`;
+} else {
+  render();
+}

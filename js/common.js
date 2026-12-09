@@ -21,6 +21,7 @@ const COLLECTIONS = [
 
 const TYPE_META = {
   맛집: { cls: 'food' },
+  카페: { cls: 'food' },
   관광: { cls: 'sight' },
   숙소: { cls: 'stay' },
   이동: { cls: 'move' },
@@ -63,7 +64,20 @@ const img = (seed, w = 800, h = 600) => `https://picsum.photos/seed/${encodeURIC
 const region = (id) => REGIONS.find((r) => r.id === id);
 const country = (id) => COUNTRIES.find((c) => c.id === id);
 const trip = (id) => TRIPS.find((t) => t.id === id);
-const totalCost = (t) => Object.values(t.cost).reduce((a, b) => a + maxOf(b), 0);
+/* 내가 올린 일정·직접 추가한 지역 (서버 연결 전: 이 브라우저 localStorage에 저장) */
+const myStore = {
+  read(k) { try { return JSON.parse(localStorage.getItem('dbd:' + k)) || []; } catch { return []; } },
+  write(k, v) { localStorage.setItem('dbd:' + k, JSON.stringify(v)); },
+  trips() { return this.read('mytrips'); },
+  regions() { return this.read('myregions'); },
+};
+REGIONS.push(...myStore.regions());
+TRIPS.unshift(...myStore.trips());
+
+/* 금액: 샘플 데이터는 추정치라 여유를 더해 '최대'로 보여주고, 내가 올린 일정은 입력한 최대 금액 그대로 */
+const tv = (t, n) => (t.mine ? Number(n) || 0 : maxOf(n));
+const totalCost = (t) => Object.values(t.cost || {}).reduce((a, b) => a + tv(t, b), 0);
+const coverOf = (t, w, h) => t.cover || img(t.id, w, h);
 const durationLabel = (t) => (t.nights === 0 ? '당일치기' : `${t.nights}박 ${t.days}일`);
 const durationBucket = (t) => (t.nights === 0 ? '당일치기' : t.days >= 5 ? '5일 이상' : `${t.nights}박 ${t.days}일`);
 const monthNum = (t) => Number(t.month.split('-')[1]);
@@ -86,7 +100,7 @@ function cardHTML(t, opts = {}) {
   return `
   <a class="card" href="detail.html?id=${t.id}">
     <div class="card-img">
-      <img src="${img(t.id, 600, 450)}" alt="" loading="lazy">
+      <img src="${coverOf(t, 600, 450)}" alt="" loading="lazy">
       <span class="card-badge">${durationLabel(t)}</span>
       ${opts.rank ? `<span class="card-rank">${opts.rank}</span>` : ''}
       <button class="card-save ${saved ? 'on' : ''}" data-save="${t.id}" aria-label="저장">${ICON.bookmark}</button>
@@ -97,7 +111,7 @@ function cardHTML(t, opts = {}) {
       <p class="card-sum">${esc(t.summary)}</p>
       <div class="tags">${t.themes.map((x) => `<span class="tag">${x}</span>`).join('')}<span class="tag">${t.companion}</span></div>
       <div class="card-foot">
-        <span class="card-cost">1인 최대 <b>${manwon(totalCost(t))}</b></span>
+        <span class="card-cost">${totalCost(t) ? `1인 최대 <b>${manwon(totalCost(t))}</b>` : ''}${t.mine ? ' <span class="mine-badge">내 일정</span>' : ''}</span>
         <span class="card-meta">${t.month.replace('-', '.')} · 저장 ${t.saves.toLocaleString()}</span>
       </div>
     </div>
@@ -161,8 +175,8 @@ function renderHeader() {
         <button aria-label="검색">${ICON.search}</button>
       </form>
       <div class="hd-right">
-        <a href="#" class="hd-link" data-todo>로그인</a>
-        <a href="#" class="btn btn-primary btn-sm" data-todo>일정 올리기</a>
+        <a href="my.html" class="hd-link">내 일정</a>
+        <a href="edit.html" class="btn btn-primary btn-sm">일정 올리기</a>
       </div>
     </div>
     <div class="hd-nav">

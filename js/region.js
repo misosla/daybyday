@@ -163,7 +163,7 @@ function renderCurated() {
     if (i === 2) html += `
       <section class="banner">
         <div><h3>다녀온 여행이 있다면 일정을 올려 주세요</h3><p>날짜별 동선과 메모만 있으면 돼요.</p></div>
-        <a href="#" class="btn btn-white" data-todo>일정 올리기</a>
+        <a href="edit.html" class="btn btn-white">일정 올리기</a>
       </section>`;
   });
 
@@ -182,7 +182,7 @@ function renderDurGrid(d) {
 /* 아직 일정이 없는 나라/지역: 첫 일정 등록 안내 */
 function firstTripHTML() {
   const name = state.region ? region(state.region).name : state.country ? country(state.country).name : state.q ? `'${esc(state.q)}'` : '이 지역';
-  return `<div class="empty"><p><b>${name}</b> 일정은 아직 없어요.</p><p class="muted">다녀온 적이 있다면 첫 일정을 올려 주세요.</p><a href="#" class="btn btn-primary" data-todo>일정 올리기</a></div>`;
+  return `<div class="empty"><p><b>${name}</b> 일정은 아직 없어요.</p><p class="muted">다녀온 적이 있다면 첫 일정을 올려 주세요.</p><a href="edit.html" class="btn btn-primary">일정 올리기</a></div>`;
 }
 
 function emptyHTML() {
