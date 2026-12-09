@@ -35,7 +35,7 @@ async function loadComments() {
   if (!sb) return;
   const { data, error } = await sb.from('comments').select('id, user_id, body, created_at, profiles(nickname)').eq('trip_id', t.id).order('created_at');
   if (error) return;
-  dbComments = data.map((x) => ({ id: x.id, name: x.profiles?.nickname || '여행자', text: x.body, date: x.created_at.slice(0, 10), mine: me.user && x.user_id === me.user.id }));
+  dbComments = data.map((x) => ({ id: x.id, name: x.profiles?.nickname || '여행자', text: x.body, date: x.created_at.slice(0, 10), mine: me.user && (x.user_id === me.user.id || me.admin) }));
   $('#s-comments').outerHTML = commentsHTML();
 }
 
@@ -87,7 +87,7 @@ function headHTML() {
         <button class="act ${liked ? 'on' : ''}" data-act="likes">${ICON.heart} <span>${countOf('likes').toLocaleString()}</span></button>
         <button class="act ${saved ? 'on' : ''}" data-act="saves">${ICON.bookmark} <span>${countOf('saves').toLocaleString()}</span></button>
         <button class="act" data-share>${ICON.share} 공유</button>
-        ${t.mine ? `<a class="act" href="edit.html?id=${t.id}">수정</a><button class="act act-ghost" data-delete>삭제</button>` : '<button class="act act-ghost" data-report>신고</button>'}
+        ${t.mine ? `<a class="act" href="edit.html?id=${t.id}">수정</a><button class="act act-ghost" data-delete>삭제</button>` : '<button class="act act-ghost" data-report>신고</button>' + (me.admin && t.fromDb ? '<button class="act act-ghost" data-delete>관리자 삭제</button>' : '')}
       </div>
     </div>
   </div>
@@ -393,10 +393,10 @@ document.addEventListener('click', async (e) => {
     const { error } = await sb.from('reports').insert({ trip_id: t.id });
     toast(error ? '신고를 접수하지 못했어요' : '신고가 접수됐어요');
   }
-  if (e.target.closest('[data-delete]') && t.mine && confirm('이 일정을 삭제할까요? 되돌릴 수 없어요.')) {
+  if (e.target.closest('[data-delete]') && (t.mine || me.admin) && confirm('이 일정을 삭제할까요? 되돌릴 수 없어요.')) {
     const { error } = await sb.from('trips').delete().eq('id', t.id);
     if (error) return toast('삭제하지 못했어요. 잠시 후 다시 시도해 주세요.');
-    location.href = 'my.html?deleted=1';
+    location.href = t.mine ? 'my.html?deleted=1' : 'index.html';
   }
 });
 

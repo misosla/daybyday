@@ -69,7 +69,7 @@ const trip = (id) => TRIPS.find((t) => t.id === id);
 const SUPABASE_URL = 'https://fobscemitjwebwngfufu.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_k53lpD7Tn2iFFyz5mDnV4Q_IRDAoc1H';
 const sb = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
-const me = { user: null, nickname: '', likes: new Set(), saves: new Set() };
+const me = { user: null, nickname: '', likes: new Set(), saves: new Set(), admin: false };
 
 /* DB 행 → 화면에서 쓰는 일정 객체 */
 function rowToTrip(row, tripCounts) {
@@ -93,7 +93,7 @@ async function loadRemote() {
     jobs.push(
       sb.from('likes').select('trip_id').eq('user_id', me.user.id),
       sb.from('saves').select('trip_id').eq('user_id', me.user.id),
-      sb.from('profiles').select('nickname').eq('id', me.user.id).maybeSingle(),
+      sb.from('profiles').select('*').eq('id', me.user.id).maybeSingle(),
     );
   }
   const [trips, likes, saves, prof] = await Promise.all(jobs);
@@ -107,6 +107,7 @@ async function loadRemote() {
     (likes.data || []).forEach((x) => me.likes.add(x.trip_id));
     (saves.data || []).forEach((x) => me.saves.add(x.trip_id));
     me.nickname = prof.data?.nickname || me.user.user_metadata?.nickname || '여행자';
+    me.admin = !!prof.data?.is_admin;
   }
 }
 
@@ -226,6 +227,7 @@ function renderAuthArea() {
   const next = encodeURIComponent(page === 'login.html' ? 'index.html' : page + location.search);
   box.innerHTML = me.user
     ? `<a href="my.html" class="hd-link hd-me">${esc(me.nickname)}님</a>
+       ${me.admin ? '<a href="admin.html" class="hd-link">관리</a>' : ''}
        <button class="hd-link" data-logout>로그아웃</button>
        <a href="edit.html" class="btn btn-primary btn-sm">일정 올리기</a>`
     : `<a href="login.html?next=${next}" class="hd-link">로그인</a>

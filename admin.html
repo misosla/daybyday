@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>관리 | 데이바이데이</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main class="wrap" id="admin"></main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/data.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+  ready.then(async () => {
+    if (!me.admin) {
+      $('#admin').innerHTML = `<div class="empty" style="margin:80px 0"><p>관리자만 볼 수 있는 페이지예요.</p>
+        ${me.user ? '<a class="btn btn-line" href="index.html">홈으로</a>' : '<a class="btn btn-primary" href="login.html?next=admin.html">로그인</a>'}</div>`;
+      return;
+    }
+    const { data, error } = await sb.from('reports').select('id, trip_id, created_at, profiles(nickname)').order('created_at', { ascending: false });
+    if (error) { $('#admin').innerHTML = '<div class="empty"><p>신고 목록을 불러오지 못했어요.</p></div>'; return; }
+
+    /* 같은 일정에 들어온 신고는 하나로 묶어서 */
+    const byTrip = {};
+    data.forEach((x) => { (byTrip[x.trip_id] ||= []).push(x); });
+    const rows = Object.entries(byTrip).sort((a, b) => b[1].length - a[1].length);
+    $('#admin').innerHTML = `<section class="sec">
+      <div class="sec-hd"><div><h2>신고된 일정</h2><p>신고 ${data.length}건 · 일정 ${rows.length}개</p></div></div>
+      ${rows.length ? `<table class="sum-table adm-table">
+        <thead><tr><th>일정</th><th>신고</th><th>최근 신고</th><th></th></tr></thead>
+        <tbody>${rows.map(([id, list]) => {
+          const t = trip(id);
+          return `<tr data-trip="${esc(id)}">
+            <td>${t ? `<a href="detail.html?id=${encodeURIComponent(id)}" target="_blank"><b>${esc(t.title)}</b></a><p class="muted sm">${esc(t.author.name)}${t.fromDb ? '' : ' · 예시 일정'}</p>` : '<span class="muted">이미 삭제된 일정</span>'}</td>
+            <td>${list.length}건<p class="muted sm">${list.map((x) => esc(x.profiles?.nickname || '여행자')).join(', ')}</p></td>
+            <td class="muted">${list[0].created_at.slice(0, 10)}</td>
+            <td class="adm-btns">${t?.fromDb ? '<button class="btn btn-line btn-sm" data-del-trip>일정 삭제</button>' : ''}<button class="btn btn-line btn-sm" data-dismiss>신고 지우기</button></td>
+          </tr>`;
+        }).join('')}</tbody></table>` : '<div class="empty"><p>들어온 신고가 없어요.</p></div>'}
+    </section>`;
+
+    $('#admin').addEventListener('click', async (e) => {
+      const tr = e.target.closest('[data-trip]');
+      if (!tr) return;
+      const id = tr.dataset.trip;
+      if (e.target.closest('[data-del-trip]')) {
+        if (!confirm('이 일정을 삭제할까요? 되돌릴 수 없어요.')) return;
+        const { error } = await sb.from('trips').delete().eq('id', id);
+        if (error) return toast('삭제하지 못했어요');
+      } else if (e.target.closest('[data-dismiss]')) {
+        if (!confirm('이 일정의 신고를 모두 지울까요?')) return;
+      } else return;
+      const { error } = await sb.from('reports').delete().eq('trip_id', id);
+      if (error) return toast('신고를 정리하지 못했어요');
+      tr.remove();
+      toast('처리했어요');
+    });
+  });
+  </script>
+</body>
+</html>
