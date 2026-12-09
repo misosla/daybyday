@@ -71,7 +71,7 @@ const SUPABASE_URL = 'https://fobscemitjwebwngfufu.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_k53lpD7Tn2iFFyz5mDnV4Q_IRDAoc1H';
 const sb = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
 /* 네이버 로그인: 네이버 개발자센터에서 받은 Client ID (공개돼도 되는 값). 비밀키는 Supabase Edge Function Secrets에만 */
-const NAVER_CLIENT_ID = '';
+const NAVER_CLIENT_ID = 'VryQizV5aCtdk_7qxh5B';
 const NAVER_CALLBACK = 'https://misosla.github.io/daybyday/login.html';
 const me = { user: null, nickname: '', likes: new Set(), saves: new Set(), admin: false };
 
