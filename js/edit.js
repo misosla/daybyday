@@ -20,6 +20,7 @@ let newRegion = null; // '직접 입력'으로 만든 지역 { country, name }
 /* 수정할 때 장소가 없는 날은 빈 입력 칸을 하나 넣어 둠 */
 function withBlankRows(tr) {
   tr.schedule.forEach((d) => { if (!d.places.length) d.places.push(blankPlace()); });
+  spreadStays(tr);
   return tr;
 }
 
@@ -98,18 +99,51 @@ function dayHTML(day, d) {
       <input name="dayTitle" value="${esc(day.title)}" placeholder="${d + 1}일차 제목 (예: 도착 & 미나미 먹방)"></div>
     <ol class="ed-places">${day.places.map((x, j) => placeHTML(x, d, j, day.places.length)).join('')}</ol>
     <button type="button" class="btn btn-line btn-sm" data-add-place="${d}">+ 장소 추가</button>
+    ${d < draft.schedule.length - 1 ? dayStayHTML(day.stay, d) : ''}
   </div>`;
 }
 
-function stayRowHTML(s, i) {
-  return `<div class="ed-stay" data-i="${i}">
-    <input name="sName" value="${esc(s.name)}" placeholder="숙소 이름">
-    <input name="sArea" value="${esc(s.area)}" placeholder="동네 (예: 난바)">
-    <input type="number" name="sNights" min="1" value="${esc(s.nights || 1)}" aria-label="박 수"><span class="muted sm">박</span>
-    <input type="number" name="sPrice" min="0" step="1000" value="${esc(s.price || '')}" placeholder="1박 최대 금액">
-    <input name="sMemo" value="${esc(s.memo)}" placeholder="한 줄 메모">
-    <button type="button" data-del-stay="${i}" aria-label="숙소 삭제">삭제</button>
+/* 그날 밤 묵은 숙소 (마지막 날은 돌아오는 날이라 없음) */
+function dayStayHTML(s, d) {
+  if (!s) {
+    return `<div class="ed-daystay ed-daystay-empty">
+      <button type="button" class="btn btn-line btn-sm" data-add-daystay="${d}">+ 이날 숙소 추가</button>
+      ${d > 0 && draft.schedule[d - 1].stay ? `<button type="button" class="btn btn-line btn-sm" data-same-stay="${d}">전날 숙소에 계속 묵음</button>` : ''}
+    </div>`;
+  }
+  return `<div class="ed-daystay">
+    <div class="ed-daystay-hd"><b>${d + 1}일차 밤 숙소</b><button type="button" data-del-daystay="${d}">삭제</button></div>
+    <div class="ed-grid">
+      <label class="ed-f ed-span2"><span>숙소 이름</span><input name="sName" value="${esc(s.name)}" placeholder="예: 크로스 호텔 오사카"></label>
+      <label class="ed-f"><span>동네</span><input name="sArea" value="${esc(s.area)}" placeholder="예: 난바"></label>
+      <label class="ed-f"><span>1박 최대 금액 (원)</span><input type="number" name="sPrice" min="0" step="1000" value="${esc(s.price || '')}" placeholder="0"></label>
+      <label class="ed-f ed-span4"><span>한 줄 메모</span><input name="sMemo" value="${esc(s.memo)}" placeholder="위치, 방 상태, 다시 묵을지 등"></label>
+    </div>
   </div>`;
+}
+
+/* 예전 형식(전체 숙소 목록)만 있는 일정은 박 수대로 날짜에 나눠 넣음 */
+function spreadStays(tr) {
+  if (tr.schedule.some((d) => d.stay)) return;
+  let d = 0;
+  (tr.stay || []).forEach((s) => {
+    for (let n = 0; n < (s.nights || 1) && d < tr.schedule.length - 1; n++, d++) {
+      tr.schedule[d].stay = { name: s.name, area: s.area || '', price: s.price || '', memo: s.memo || '' };
+    }
+  });
+}
+
+/* 날짜별 숙소 → 전체 숙소 목록 (연달아 같은 곳이면 박 수를 합침) */
+function staysFromDays(schedule) {
+  const out = [];
+  schedule.forEach((d, i) => {
+    const s = d.stay;
+    if (!s?.name) return;
+    const last = out[out.length - 1];
+    if (last && last.name === s.name && last._end === i - 1) { last.nights++; last._end = i; return; }
+    out.push({ name: s.name, area: s.area, nights: 1, price: Number(s.price) || 0, memo: s.memo, _end: i });
+  });
+  return out.map(({ _end, ...s }) => s);
 }
 
 function render() {
@@ -117,7 +151,7 @@ function render() {
   $('#editor').innerHTML = `
   <div class="ed-head">
     <h1>${editing ? '일정 수정' : '일정 올리기'}</h1>
-    <p class="muted">로그인 기능 전이라 이 브라우저에만 저장돼요. <em class="req">*</em> 표시는 꼭 입력해 주세요.</p>
+    <p class="muted"><em class="req">*</em> 표시는 꼭 입력해 주세요.</p>
   </div>
   <form id="edForm" novalidate>
     <section class="ed-sec">
@@ -146,14 +180,8 @@ function render() {
 
     <section class="ed-sec">
       <h2>날짜별 일정</h2>
-      <p class="muted sm">하루에 다닌 곳을 순서대로 적어 주세요. 장소 이름만 적어도 괜찮아요.</p>
+      <p class="muted sm">하루에 다닌 곳을 순서대로 적어 주세요. 장소 이름만 적어도 괜찮아요. 그날 묵은 숙소는 날짜마다 따로 넣을 수 있어요.</p>
       ${draft.schedule.map(dayHTML).join('')}
-    </section>
-
-    <section class="ed-sec">
-      <h2>숙소 <small>선택</small></h2>
-      <div id="stays">${draft.stay.map(stayRowHTML).join('')}</div>
-      <button type="button" class="btn btn-line btn-sm" data-add-stay>+ 숙소 추가</button>
     </section>
 
     <section class="ed-sec">
@@ -191,16 +219,17 @@ function collect() {
   draft.themes = $$('input[name="themes"]:checked').map((x) => x.value);
   draft.companion = $('input[name="companion"]:checked')?.value || '';
   draft.budget = $('input[name="budget"]:checked')?.value || '';
-  draft.schedule = $$('.ed-day').map((dayEl) => ({
-    title: $('input[name="dayTitle"]', dayEl).value.trim(),
-    places: $$('.ed-place', dayEl).map((el) => {
-      const v = (n) => $(`[name="${n}"]`, el).value;
-      return { time: v('time'), type: v('type'), name: v('name').trim(), memo: v('memo').trim(), cost: v('cost'), move: v('move').trim(), photo: v('photo') };
-    }),
-  }));
-  draft.stay = $$('.ed-stay').map((el) => {
-    const v = (n) => $(`[name="${n}"]`, el).value;
-    return { name: v('sName').trim(), area: v('sArea').trim(), nights: Number(v('sNights')) || 1, price: Number(v('sPrice')) || 0, memo: v('sMemo').trim() };
+  draft.schedule = $$('.ed-day').map((dayEl) => {
+    const stEl = $('.ed-daystay:not(.ed-daystay-empty)', dayEl);
+    const sv = (n) => $(`[name="${n}"]`, stEl).value.trim();
+    return {
+      title: $('input[name="dayTitle"]', dayEl).value.trim(),
+      places: $$('.ed-place', dayEl).map((el) => {
+        const v = (n) => $(`[name="${n}"]`, el).value;
+        return { time: v('time'), type: v('type'), name: v('name').trim(), memo: v('memo').trim(), cost: v('cost'), move: v('move').trim(), photo: v('photo') };
+      }),
+      ...(stEl ? { stay: { name: sv('sName'), area: sv('sArea'), price: sv('sPrice'), memo: sv('sMemo') } } : {}),
+    };
   });
   draft.cost = {};
   $$('input[name="cost"][data-k]').forEach((x) => { if (Number(x.value) > 0) draft.cost[x.dataset.k] = Number(x.value); });
@@ -286,13 +315,15 @@ async function save() {
     for (const [i, d] of draft.schedule.entries()) {
       const places = [];
       for (const x of d.places.filter((p) => p.name)) places.push({ ...x, cost: Number(x.cost) || 0, photo: await uploadPhoto(x.photo) });
-      schedule.push({ title: d.title || `${i + 1}일차`, places });
+      const last = i === draft.schedule.length - 1;
+      const stay = !last && d.stay?.name ? { ...d.stay, price: Number(d.stay.price) || 0 } : null;
+      schedule.push({ title: d.title || `${i + 1}일차`, places, ...(stay ? { stay } : {}) });
     }
     const data = {
       summary: draft.summary, cover,
       nights: draft.nights, days: draft.days, month: draft.month,
       themes: draft.themes, companion: draft.companion, budget: draft.budget,
-      cost: draft.cost, stay: draft.stay.filter((s) => s.name), schedule,
+      cost: draft.cost, stay: staysFromDays(schedule), schedule,
       tips: draft.tips, review: draft.review,
       ...(customRegion ? { customRegion } : {}),
     };
@@ -364,10 +395,16 @@ document.addEventListener('click', async (e) => {
     $('[name="photo"]', place).value = ''; collect(); rerender();
   } else if (t.closest('[data-clear-cover]')) {
     collect(); draft.cover = ''; rerender();
-  } else if (t.closest('[data-add-stay]')) {
-    collect(); draft.stay.push({ name: '', area: '', nights: 1, price: '', memo: '' }); rerender();
-  } else if (t.closest('[data-del-stay]')) {
-    collect(); draft.stay.splice(Number(t.closest('[data-del-stay]').dataset.delStay), 1); rerender();
+  } else if (t.closest('[data-add-daystay]')) {
+    collect(); draft.schedule[Number(t.closest('[data-add-daystay]').dataset.addDaystay)].stay = { name: '', area: '', price: '', memo: '' }; rerender();
+  } else if (t.closest('[data-same-stay]')) {
+    collect();
+    const d = Number(t.closest('[data-same-stay]').dataset.sameStay);
+    if (!draft.schedule[d - 1].stay?.name) return toast('전날 숙소 이름을 먼저 적어 주세요');
+    draft.schedule[d].stay = { ...draft.schedule[d - 1].stay };
+    rerender();
+  } else if (t.closest('[data-del-daystay]')) {
+    collect(); delete draft.schedule[Number(t.closest('[data-del-daystay]').dataset.delDaystay)].stay; rerender();
   } else if (t.closest('[data-delete]') && editing) {
     if (!confirm('이 일정을 삭제할까요? 되돌릴 수 없어요.')) return;
     const { error } = await sb.from('trips').delete().eq('id', editing.id);

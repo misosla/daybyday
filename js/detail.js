@@ -41,6 +41,8 @@ async function loadComments() {
 
 /* 일차별 숙박: 그날 '숙소' 장소 → 없으면 전날 숙소 유지, 마지막 날은 귀국 */
 function staysByDay() {
+  /* 날짜마다 숙소를 적은 일정은 그대로 사용 */
+  if (t.schedule.some((d) => d.stay)) return t.schedule.map((d, i) => (i === t.schedule.length - 1 ? '—' : d.stay?.name || '—'));
   let cur = t.stay[0]?.name || '';
   return t.schedule.map((d, i) => {
     if (i === t.schedule.length - 1) return '—';
@@ -121,6 +123,17 @@ function summaryHTML() {
   </section>`;
 }
 
+/* 그날 밤 숙소: 날짜별로 적은 숙소 → 없으면 일정 요약의 숙박 정보 */
+function dayStayHTML(d, i) {
+  if (i === t.schedule.length - 1) return '';
+  const name = d.stay?.name || staysByDay()[i];
+  if (!name || name === '—') return '';
+  const s = d.stay || t.stay.find((x) => x.name.startsWith(name) || name.startsWith(x.name)) || { name };
+  return `<div class="day-stay"><span class="type stay">숙소</span>
+    <div><b>${esc(s.name)}</b>${s.area ? ` <span class="muted">· ${esc(s.area)}</span>` : ''}${s.price ? ` <span class="muted">· 1박 ${maxLabel(tv(t, s.price))}</span>` : ''}${s.memo ? `<p>${esc(s.memo)}</p>` : ''}</div>
+    <a href="${mapLink(s.name)}" target="_blank" rel="noopener">${ICON.pin} 지도</a></div>`;
+}
+
 function daysHTML() {
   return `<section class="d-sec" id="s-days">
     <h2>일차별 일정</h2>
@@ -132,6 +145,7 @@ function daysHTML() {
           <div><h3>${esc(d.title)}</h3><p>장소 ${d.places.length}곳 · 이날 최대 ${manwon(dayCost(d))} (항공·숙박 제외)</p></div>
         </header>
         <ol class="tl">${d.places.map((x, j) => placeHTML(x, `${i}-${j}`)).join('')}</ol>
+        ${dayStayHTML(d, i)}
         ${nearEatsHTML(d, i)}
       </article>`).join('')}
   </section>`;

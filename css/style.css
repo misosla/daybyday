@@ -526,3 +526,14 @@ button.hd-link { background: none; border: 0; padding: 0; cursor: pointer; font-
 .auth .ed-f input { height: 44px; padding: 0 12px; border: 1px solid #d9d9d9; border-radius: 6px; font: inherit; font-size: 15px; }
 .auth .ed-f input:focus { outline: none; border-color: #1f5c4b; }
 .adm-table td { vertical-align: top; } .adm-btns { white-space: nowrap; text-align: right; } .adm-btns .btn + .btn { margin-left: 6px; }
+
+/* 날짜별 숙소 */
+.day-stay { display: flex; align-items: flex-start; gap: 10px; margin: 14px 0 0 100px; padding: 12px 14px; border: 1px solid #e5e5e5; border-radius: 6px; background: #fafafa; font-size: 14px; }
+.day-stay > div { flex: 1; min-width: 0; }
+.day-stay p { margin: 4px 0 0; color: var(--ink-2); font-size: 13px; }
+.day-stay > a { white-space: nowrap; font-size: 13px; color: var(--ink-2); display: inline-flex; align-items: center; gap: 3px; }
+.ed-daystay { margin-top: 14px; padding: 14px; border: 1px dashed #cfd8d4; border-radius: 6px; background: #f7faf9; }
+.ed-daystay-empty { display: flex; gap: 8px; flex-wrap: wrap; padding: 10px 14px; }
+.ed-daystay-hd { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-size: 14px; }
+.ed-daystay-hd button { background: none; border: 0; color: #999; font-size: 13px; cursor: pointer; text-decoration: underline; }
+@media (max-width: 720px) { .day-stay { margin-left: 0; } }
