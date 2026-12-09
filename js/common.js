@@ -63,7 +63,8 @@ const img = (seed, w = 800, h = 600) => `https://picsum.photos/seed/${encodeURIC
 
 const region = (id) => REGIONS.find((r) => r.id === id);
 const country = (id) => COUNTRIES.find((c) => c.id === id);
-const trip = (id) => TRIPS.find((t) => t.id === id);
+/* DB로 옮긴 예시 일정은 예전 주소(예: osaka-food)로 들어와도 찾아짐 */
+const trip = (id) => TRIPS.find((t) => t.id === id) || TRIPS.find((t) => t.sampleId === id);
 /* ───────── Supabase: 로그인 · 회원이 올린 일정 · 좋아요/저장/댓글 ─────────
  * publishable 키는 브라우저에 공개되는 키예요. 실제 권한은 DB 규칙(supabase/schema.sql)으로 막아요. */
 const SUPABASE_URL = 'https://fobscemitjwebwngfufu.supabase.co';
@@ -78,8 +79,10 @@ function rowToTrip(row, tripCounts) {
   return {
     ...d, id: row.id, region: row.region, title: row.title,
     fromDb: true, userId: row.user_id, mine: !!me.user && row.user_id === me.user.id,
-    author: { name: row.profiles?.nickname || '여행자', trips: tripCounts[row.user_id] || 1 },
-    createdAt: row.created_at.slice(0, 10), likes: 0, saves: 0, comments: [],
+    /* 예시 일정을 옮겨 온 경우 원래 작성자·작성일·좋아요 수·댓글을 그대로 보여줌 */
+    author: { name: d.authorName || row.profiles?.nickname || '여행자', trips: d.authorTrips || tripCounts[row.user_id] || 1 },
+    createdAt: d.createdAt || row.created_at.slice(0, 10),
+    likes: d.baseLikes || 0, saves: d.baseSaves || 0, comments: d.comments || [],
     themes: d.themes || [], stay: d.stay || [], tips: d.tips || [], schedule: d.schedule || [],
   };
 }
@@ -101,7 +104,11 @@ async function loadRemote() {
   else {
     const counts = {};
     trips.data.forEach((r) => { counts[r.user_id] = (counts[r.user_id] || 0) + 1; });
-    TRIPS.unshift(...trips.data.map((r) => rowToTrip(r, counts)));
+    const rows = trips.data.map((r) => rowToTrip(r, counts));
+    /* DB로 옮긴 예시 일정은 코드에 있는 원본을 숨김 */
+    const moved = new Set(rows.map((x) => x.sampleId).filter(Boolean));
+    for (let i = TRIPS.length - 1; i >= 0; i--) if (moved.has(TRIPS[i].id)) TRIPS.splice(i, 1);
+    TRIPS.unshift(...rows);
   }
   if (me.user) {
     (likes.data || []).forEach((x) => me.likes.add(x.trip_id));

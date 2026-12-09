@@ -21,14 +21,14 @@
       return;
     }
     const { data, error } = await sb.from('reports').select('id, trip_id, created_at, profiles(nickname)').order('created_at', { ascending: false });
-    if (error) { $('#admin').innerHTML = '<div class="empty"><p>신고 목록을 불러오지 못했어요.</p></div>'; return; }
+    if (error) console.warn(error);
 
     /* 같은 일정에 들어온 신고는 하나로 묶어서 */
     const byTrip = {};
-    data.forEach((x) => { (byTrip[x.trip_id] ||= []).push(x); });
+    (data || []).forEach((x) => { (byTrip[x.trip_id] ||= []).push(x); });
     const rows = Object.entries(byTrip).sort((a, b) => b[1].length - a[1].length);
     $('#admin').innerHTML = `<section class="sec">
-      <div class="sec-hd"><div><h2>신고된 일정</h2><p>신고 ${data.length}건 · 일정 ${rows.length}개</p></div></div>
+      <div class="sec-hd"><div><h2>신고된 일정</h2><p>${error ? "신고 목록을 불러오지 못했어요" : `신고 ${data.length}건 · 일정 ${rows.length}개`}</p></div></div>
       ${rows.length ? `<table class="sum-table adm-table">
         <thead><tr><th>일정</th><th>신고</th><th>최근 신고</th><th></th></tr></thead>
         <tbody>${rows.map(([id, list]) => {
@@ -40,7 +40,52 @@
             <td class="adm-btns">${t?.fromDb ? '<button class="btn btn-line btn-sm" data-del-trip>일정 삭제</button>' : ''}<button class="btn btn-line btn-sm" data-dismiss>신고 지우기</button></td>
           </tr>`;
         }).join('')}</tbody></table>` : '<div class="empty"><p>들어온 신고가 없어요.</p></div>'}
-    </section>`;
+    </section>
+    ${samplesHTML()}`;
+
+    /* ── 예시 일정(js/data.js) → DB로 옮겨서 사이트에서 수정할 수 있게 ── */
+    function samplesHTML() {
+      const left = TRIPS.filter((t) => !t.fromDb);
+      const moved = TRIPS.filter((t) => t.sampleId).length;
+      return `<section class="sec">
+        <div class="sec-hd"><div><h2>예시 일정</h2>
+          <p>예시 일정은 코드에 들어 있어서 사이트에서 수정할 수 없어요. DB로 옮기면 관리자 계정으로 수정·삭제할 수 있어요. 작성자 이름, 좋아요 수, 댓글은 그대로 보여요.</p></div></div>
+        ${left.length
+          ? `<p>옮기지 않은 예시 일정 <b>${left.length}개</b>${moved ? ` · 옮긴 일정 ${moved}개` : ''}</p>
+             <button class="btn btn-primary" id="moveSamples">예시 일정 ${left.length}개 DB로 옮기기</button>`
+          : `<p class="muted">예시 일정 ${moved}개를 모두 옮겼어요. 각 일정 상세 화면의 수정 버튼으로 고칠 수 있어요.</p>`}
+      </section>`;
+    }
+    /* 예시 금액은 추정치라 화면에 보이던 '최대 금액'(maxOf)으로 바꿔서 저장 */
+    function sampleToRow(t) {
+      const m = (n) => (n ? maxOf(n) : 0);
+      return {
+        region: t.region, title: t.title,
+        data: {
+          summary: t.summary, cover: img(t.id, 1200, 800),
+          nights: t.nights, days: t.days, month: t.month,
+          themes: t.themes, companion: t.companion, budget: t.budget,
+          cost: Object.fromEntries(Object.entries(t.cost || {}).map(([k, v]) => [k, m(v)])),
+          stay: t.stay.map((s) => ({ ...s, price: m(s.price) })),
+          schedule: t.schedule.map((d, i) => ({
+            title: d.title,
+            places: d.places.map((x, j) => ({ ...x, cost: m(x.cost), photo: x.type === '이동' ? '' : img(`${t.id}-${i}-${j}`, 300, 300) })),
+          })),
+          tips: t.tips, review: t.review,
+          sampleId: t.id, authorName: t.author.name, authorTrips: t.author.trips,
+          baseLikes: t.likes, baseSaves: t.saves, createdAt: t.createdAt, comments: t.comments || [],
+        },
+      };
+    }
+    $('#moveSamples')?.addEventListener('click', async (e) => {
+      const left = TRIPS.filter((t) => !t.fromDb);
+      if (!confirm(`예시 일정 ${left.length}개를 DB로 옮길까요? 옮긴 뒤에는 관리자 계정이 작성한 일정으로 저장돼요.`)) return;
+      e.target.disabled = true; e.target.textContent = '옮기는 중…';
+      const { error } = await sb.from('trips').insert(left.map(sampleToRow));
+      if (error) { console.warn(error); toast('옮기지 못했어요. 잠시 후 다시 시도해 주세요.'); e.target.disabled = false; return; }
+      toast('옮겼어요');
+      setTimeout(() => location.reload(), 600);
+    });
 
     $('#admin').addEventListener('click', async (e) => {
       const tr = e.target.closest('[data-trip]');

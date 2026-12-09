@@ -30,7 +30,7 @@
         <a class="btn btn-primary" href="login.html?next=my.html">로그인</a></div>`;
       return;
     }
-    const mine = TRIPS.filter((t) => t.mine);
+    const mine = TRIPS.filter((t) => t.mine && !t.sampleId);
     $('#mine').innerHTML = mine.length
       ? `<div class="grid">${mine.map((t) => `<div>${cardHTML(t)}<div class="my-actions"><a href="edit.html?id=${t.id}">수정</a></div></div>`).join('')}</div>`
       : '<div class="empty"><p>아직 올린 일정이 없어요.</p><a class="btn btn-primary" href="edit.html">첫 일정 올리기</a></div>';

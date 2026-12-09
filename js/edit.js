@@ -5,7 +5,7 @@
 const PLACE_TYPES = ['관광', '맛집', '카페', '쇼핑', '숙소', '체험', '이동'];
 const COST_KEYS = ['항공', '숙소', '식비', '교통', '입장·체험', '쇼핑'];
 const editId = param('id');
-const editing = editId ? TRIPS.find((x) => x.id === editId && x.mine) : null;
+const editing = editId ? TRIPS.find((x) => x.id === editId && (x.mine || (me.admin && x.fromDb))) : null;
 
 const blankPlace = () => ({ time: '', type: '관광', name: '', memo: '', cost: '', move: '', photo: '' });
 const blankDay = () => ({ title: '', places: [blankPlace()] });
@@ -344,6 +344,8 @@ async function save() {
       cost: draft.cost, stay: staysFromDays(schedule), schedule,
       tips: draft.tips, review: draft.review,
       ...(customRegion ? { customRegion } : {}),
+      /* 옮겨 온 예시 일정의 원래 작성자·작성일·좋아요 수·댓글은 그대로 유지 */
+      ...(editing ? Object.fromEntries(['sampleId', 'authorName', 'authorTrips', 'baseLikes', 'baseSaves', 'createdAt', 'comments'].filter((k) => k in editing && (k !== 'createdAt' || editing.sampleId) && (k !== 'comments' || editing.sampleId)).map((k) => [k, editing[k]])) : {}),
     };
     const row = { region: regionId, title: draft.title, data };
     const res = editing

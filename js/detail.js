@@ -94,7 +94,7 @@ function headHTML() {
         <button class="act ${liked ? 'on' : ''}" data-act="likes">${ICON.heart} <span>${countOf('likes').toLocaleString()}</span></button>
         <button class="act ${saved ? 'on' : ''}" data-act="saves">${ICON.bookmark} <span>${countOf('saves').toLocaleString()}</span></button>
         <button class="act" data-share>${ICON.share} 공유</button>
-        ${t.mine ? `<a class="act" href="edit.html?id=${t.id}">수정</a><button class="act act-ghost" data-delete>삭제</button>` : '<button class="act act-ghost" data-report>신고</button>' + (me.admin && t.fromDb ? '<button class="act act-ghost" data-delete>관리자 삭제</button>' : '')}
+        ${t.mine || (me.admin && t.fromDb) ? `<a class="act" href="edit.html?id=${t.id}">수정</a><button class="act act-ghost" data-delete>삭제</button>` : '<button class="act act-ghost" data-report>신고</button>' + (me.admin && t.fromDb ? '<button class="act act-ghost" data-delete>관리자 삭제</button>' : '')}
       </div>
     </div>
   </div>
@@ -197,12 +197,12 @@ function costHTML() {
   if (!entries.length) return `<section class="d-sec" id="s-cost"><h2>경비</h2><p class="muted">경비 정보가 없어요.</p></section>`;
   const max = entries[0][1];
   return `<section class="d-sec" id="s-cost">
-    <h2>경비 <small>1인, ${t.fromDb ? "작성자가 적은 최대 금액" : "대략적인 최대치"}</small></h2>
+    <h2>경비 <small>1인, ${t.fromDb && !t.sampleId ? "작성자가 적은 최대 금액" : "대략적인 최대치"}</small></h2>
     <div class="cost-box">
       <div class="cost-total"><small>1인 최대</small><b>${maxLabel(total)}</b><p>항공 제외 하루 최대 ${manwon(Math.ceil((total - tv(t, t.cost.항공 || 0)) / t.days / 10000) * 10000)}</p></div>
       <ul class="bars">${entries.map(([k, v]) => `<li><span class="bar-k">${k}</span><span class="bar"><i style="width:${(v / max) * 100}%"></i></span><span class="bar-v">${manwon(v)}<em>${Math.round((v / total) * 100)}%</em></span></li>`).join('')}</ul>
     </div>
-    ${t.fromDb ? "" : `<p class="max-note">${MAX_NOTE}</p>`}
+    ${t.fromDb && !t.sampleId ? "" : `<p class="max-note">${MAX_NOTE}</p>`}
   </section>`;
 }
 

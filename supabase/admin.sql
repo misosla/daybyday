@@ -18,6 +18,8 @@ grant execute on function public.is_admin() to anon, authenticated;
 -- 3) 관리자는 누구의 일정·댓글이든 삭제, 신고 목록 보기·정리
 drop policy if exists "trips delete admin" on public.trips;
 create policy "trips delete admin" on public.trips for delete to authenticated using (public.is_admin());
+drop policy if exists "trips update admin" on public.trips;
+create policy "trips update admin" on public.trips for update to authenticated using (public.is_admin()) with check (public.is_admin());
 drop policy if exists "comments delete admin" on public.comments;
 create policy "comments delete admin" on public.comments for delete to authenticated using (public.is_admin());
 
