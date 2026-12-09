@@ -31,8 +31,8 @@ ol, ul { list-style: none; }
 .btn-line:hover { border-color: var(--ink-3); }
 .btn-white { background: #fff; color: var(--accent); }
 
-/* 헤더: 위 줄(로고·검색)은 스크롤되면 사라지고, 아래 메뉴 줄만 상단에 고정 */
-.hd { position: sticky; top: -68px; z-index: 50; background: #fff; border-bottom: 1px solid var(--line); }
+/* 헤더: 로고·검색 줄과 메뉴 줄 모두 상단에 고정 (높이 120px) */
+.hd { position: sticky; top: 0; z-index: 50; background: #fff; border-bottom: 1px solid var(--line); }
 .hd-top { display: flex; align-items: center; gap: 28px; height: 68px; }
 .logo { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 20px; letter-spacing: -.5px; white-space: nowrap; flex: 0 0 auto; }
 .hd-search { flex: 1; max-width: 440px; display: flex; align-items: center; border: 2px solid var(--accent); border-radius: 99px; padding: 0 8px 0 18px; }
@@ -86,7 +86,7 @@ ol, ul { list-style: none; }
 .m-search input { flex: 1; border: 0; outline: none; padding: 0 12px; color: var(--ink); font-size: 16px; }
 
 /* 지역 탭 */
-.r-tabs-bar { border-bottom: 1px solid var(--line); background: #fff; position: sticky; top: 50px; z-index: 40; }
+.r-tabs-bar { border-bottom: 1px solid var(--line); background: #fff; position: sticky; top: 120px; z-index: 40; }
 .r-tabs { display: flex; gap: 4px; overflow-x: auto; }
 .r-tab { padding: 16px 16px 14px; font-weight: 600; color: var(--ink-3); border-bottom: 2px solid transparent; white-space: nowrap; }
 .r-tab span { margin-left: 4px; font-size: 12px; color: var(--ink-3); }
@@ -196,11 +196,11 @@ ol, ul { list-style: none; }
 .info-grid small { display: block; font-size: 12px; color: var(--ink-3); }
 .info-grid b { font-size: 16px; }
 
-.d-tabs { position: sticky; top: 50px; z-index: 30; background: #fff; display: flex; border-bottom: 1px solid var(--line); margin-top: 36px; overflow-x: auto; }
+.d-tabs { position: sticky; top: 120px; z-index: 30; background: #fff; display: flex; border-bottom: 1px solid var(--line); margin-top: 36px; overflow-x: auto; }
 .d-tabs a { padding: 15px 16px 13px; font-weight: 600; color: var(--ink-3); border-bottom: 2px solid transparent; white-space: nowrap; }
 .d-tabs a.on, .d-tabs a:hover { color: var(--ink); }
 .d-tabs a.on { border-color: var(--accent); }
-.d-sec { padding-top: 44px; scroll-margin-top: 120px; }
+.d-sec { padding-top: 44px; scroll-margin-top: 180px; }
 .d-sec h2 { font-size: 22px; font-weight: 800; margin-bottom: 18px; }
 .d-sec h2 small { font-size: 14px; color: var(--ink-3); font-weight: 500; }
 
@@ -222,7 +222,7 @@ ol, ul { list-style: none; }
 .day-nav { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
 .day-nav a { padding: 6px 14px; border: 1px solid var(--line); border-radius: 99px; font-size: 13px; font-weight: 700; }
 .day-nav a:hover { border-color: var(--accent); color: var(--accent); }
-.day { margin-top: 28px; scroll-margin-top: 130px; }
+.day { margin-top: 28px; scroll-margin-top: 190px; }
 .day-hd { display: flex; align-items: center; gap: 14px; padding: 16px 0; border-bottom: 1px solid var(--line); margin-bottom: 18px; }
 .day-num { width: 58px; height: 58px; border-radius: 14px; background: var(--accent); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; letter-spacing: 1px; line-height: 1.1; }
 .day-num b { font-size: 24px; letter-spacing: 0; }
@@ -288,7 +288,7 @@ ol, ul { list-style: none; }
 .comments p { font-size: 14px; margin-top: 2px; }
 
 /* 사이드바 */
-.aside-in { position: sticky; top: 74px; display: flex; flex-direction: column; gap: 12px; }
+.aside-in { position: sticky; top: 144px; display: flex; flex-direction: column; gap: 12px; }
 .box { border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; box-shadow: 0 4px 16px rgba(0,0,0,.04); }
 .box h3 { font-size: 17px; font-weight: 800; }
 .aside-price { font-size: 28px; font-weight: 800; }
