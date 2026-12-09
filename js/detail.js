@@ -43,7 +43,12 @@ async function loadComments() {
 function staysByDay() {
   /* 날짜마다 숙소를 적은 일정은 그대로 사용 */
   if (t.schedule.some((d) => d.stay)) return t.schedule.map((d, i) => (i === t.schedule.length - 1 ? '—' : d.stay?.name || '—'));
-  let cur = t.stay[0]?.name || '';
+  /* 숙소 목록이 있으면 박 수대로 날짜에 나눔 (1일차부터 차례로) */
+  if (t.stay.length) {
+    const nights = t.stay.flatMap((s) => Array(s.nights || 1).fill(s.name));
+    return t.schedule.map((d, i) => (i === t.schedule.length - 1 ? '—' : nights[i] || '—'));
+  }
+  let cur = '';
   return t.schedule.map((d, i) => {
     if (i === t.schedule.length - 1) return '—';
     const s = [...d.places].reverse().find((x) => x.type === '숙소');
@@ -123,6 +128,19 @@ function summaryHTML() {
   </section>`;
 }
 
+/* 이날 동선을 구글 지도 길찾기로: 이동 항목은 빼고, 그날 밤 숙소로 끝냄 (구글 제한: 경유지 최대 9곳) */
+function routeURL(d, i) {
+  const clean = (n) => n.replace(/\s*\(.*\)/, '').replace(/ (체크인|재체크인|체크아웃)$/, '').trim();
+  const stops = d.places.filter((x) => x.type !== '이동' && x.name).map((x) => clean(x.name));
+  const night = i < t.schedule.length - 1 ? (d.stay?.name || staysByDay()[i]) : '';
+  if (night && night !== '—' && stops[stops.length - 1] !== clean(night)) stops.push(clean(night));
+  const uniq = stops.filter((x, k) => x && x !== stops[k - 1]).slice(0, 11);
+  if (uniq.length < 2) return '';
+  const q = (n) => encodeURIComponent(`${n} ${r.name}`);
+  const mid = uniq.slice(1, -1).map(q).join('%7C');
+  return `https://www.google.com/maps/dir/?api=1&origin=${q(uniq[0])}&destination=${q(uniq[uniq.length - 1])}${mid ? `&waypoints=${mid}` : ''}`;
+}
+
 /* 그날 밤 숙소: 날짜별로 적은 숙소 → 없으면 일정 요약의 숙박 정보 */
 function dayStayHTML(d, i) {
   if (i === t.schedule.length - 1) return '';
@@ -143,6 +161,7 @@ function daysHTML() {
         <header class="day-hd">
           <span class="day-num">DAY<b>${i + 1}</b></span>
           <div><h3>${esc(d.title)}</h3><p>장소 ${d.places.length}곳 · 이날 최대 ${manwon(dayCost(d))} (항공·숙박 제외)</p></div>
+          ${routeURL(d, i) ? `<a class="day-route" href="${routeURL(d, i)}" target="_blank" rel="noopener">${ICON.pin} 이날 동선 지도로 보기</a>` : ''}
         </header>
         <ol class="tl">${d.places.map((x, j) => placeHTML(x, `${i}-${j}`)).join('')}</ol>
         ${dayStayHTML(d, i)}

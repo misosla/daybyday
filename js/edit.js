@@ -89,8 +89,25 @@ function placeHTML(x, d, j, n) {
         <div class="ed-photo-sm">${x.photo ? `<img src="${x.photo}" alt=""><button type="button" data-clear-photo>지우기</button>` : `<label class="ed-file-sm">사진 선택<input type="file" accept="image/*" data-place-photo hidden></label>`}</div>
         <input type="hidden" name="photo" value="${x.photo || ''}">
       </div>
+      <div class="ed-span4 ed-map" data-map>${x.type === '이동' ? '' : mapPreviewHTML(x.name)}</div>
     </div>
   </li>`;
+}
+
+/* ── 구글 지도 미리보기: 장소·숙소 이름을 적으면 지역 이름과 함께 검색해서 작은 지도로 보여줌 ── */
+function regionNameNow() {
+  const v = $('#fRegion')?.value || draft.region;
+  if (v === '__new' || newRegion) return $('#fNewRegion')?.value.trim() || newRegion?.name || '';
+  const r = region(v);
+  return r ? r.name : '';
+}
+function mapPreviewHTML(name) {
+  if (!name || !name.trim()) return '';
+  const q = `${name.trim()} ${regionNameNow()}`.trim();
+  /* 키 없이 쓰는 구글 지도 임베드 주소 (검색어는 URL-safe base64) */
+  const b64 = btoa(unescape(encodeURIComponent(q))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return `<iframe src="https://www.google.com/maps/embed?origin=mfe&pb=!1m3!2m1!1z${b64}!6i15!3m1!1sko!5m1!1sko" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="${esc(name)} 지도"></iframe>
+    <p class="ed-map-foot">위치가 다르면 이름을 더 자세히 적어 주세요 (예: 지점명). <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}" target="_blank" rel="noopener">구글 지도에서 열기 ›</a></p>`;
 }
 
 function dayHTML(day, d) {
@@ -118,6 +135,7 @@ function dayStayHTML(s, d) {
       <label class="ed-f"><span>동네</span><input name="sArea" value="${esc(s.area)}" placeholder="예: 난바"></label>
       <label class="ed-f"><span>1박 최대 금액 (원)</span><input type="number" name="sPrice" min="0" step="1000" value="${esc(s.price || '')}" placeholder="0"></label>
       <label class="ed-f ed-span4"><span>한 줄 메모</span><input name="sMemo" value="${esc(s.memo)}" placeholder="위치, 방 상태, 다시 묵을지 등"></label>
+      <div class="ed-span4 ed-map" data-map>${mapPreviewHTML(s.name)}</div>
     </div>
   </div>`;
 }
@@ -352,6 +370,14 @@ document.addEventListener('change', async (e) => {
     $('[name="photo"]', box).value = await compress(el.files[0], 800);
     collect();
     rerender();
+  } else if (el.name === 'name' || el.name === 'sName') {
+    /* 이름을 다 적고 칸을 벗어나면 지도 갱신 */
+    const box = $('[data-map]', el.closest('.ed-place, .ed-daystay'));
+    const isMove = el.name === 'name' && $('[name="type"]', el.closest('.ed-place')).value === '이동';
+    if (box) box.innerHTML = isMove ? '' : mapPreviewHTML(el.value);
+  } else if (el.name === 'type' && el.closest('.ed-place')) {
+    const place = el.closest('.ed-place');
+    $('[data-map]', place).innerHTML = el.value === '이동' ? '' : mapPreviewHTML($('[name="name"]', place).value);
   } else if (el.id === 'fCont') {
     draft._cont = el.value; draft._country = ''; draft.region = ''; newRegion = null;
     $('#fRegionBox').innerHTML = regionPick();
