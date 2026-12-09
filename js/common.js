@@ -70,6 +70,9 @@ const trip = (id) => TRIPS.find((t) => t.id === id) || TRIPS.find((t) => t.sampl
 const SUPABASE_URL = 'https://fobscemitjwebwngfufu.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_k53lpD7Tn2iFFyz5mDnV4Q_IRDAoc1H';
 const sb = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
+/* 네이버 로그인: 네이버 개발자센터에서 받은 Client ID (공개돼도 되는 값). 비밀키는 Supabase Edge Function Secrets에만 */
+const NAVER_CLIENT_ID = '';
+const NAVER_CALLBACK = 'https://misosla.github.io/daybyday/login.html';
 const me = { user: null, nickname: '', likes: new Set(), saves: new Set(), admin: false };
 
 /* DB 행 → 화면에서 쓰는 일정 객체 */
@@ -293,7 +296,7 @@ function renderHeader() {
   <footer class="ft"><div class="wrap">
     <a class="logo" href="index.html">데이바이데이</a>
     <p>여행자들이 직접 다녀온 일정을 날짜별로 모아 둔 곳</p>
-    <p class="ft-note">사진은 임시 이미지예요.</p>
+    <p class="ft-note">사진은 임시 이미지예요. · <a href="privacy.html"><b>개인정보 처리방침</b></a></p>
   </div></footer>`);
   document.addEventListener('click', (e) => {
     if (e.target.closest('[data-todo]')) { e.preventDefault(); toast('준비 중이에요'); }

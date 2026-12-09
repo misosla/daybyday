@@ -14,10 +14,26 @@
         <button class="on" data-mode="login">로그인</button>
         <button data-mode="signup">회원가입</button>
       </div>
+
+      <div class="auth-social" id="naverBox" hidden>
+        <button type="button" class="btn-naver" id="naverBtn"><b>N</b> 네이버로 <span id="naverWord">로그인</span></button>
+        <p class="auth-note">네이버로 처음 시작하면 네이버에 등록된 이름·휴대전화번호를 받아요. <a href="privacy.html" target="_blank">개인정보 처리방침</a></p>
+        <p class="auth-or"><span>또는 이메일로</span></p>
+      </div>
+
       <form id="authForm" novalidate>
-        <label class="ed-f nick-field" hidden><span>닉네임</span><input id="aNick" maxlength="20" placeholder="일정에 작성자로 보여요"></label>
+        <div class="signup-only" hidden>
+          <label class="ed-f"><span>이름</span><input id="aName" maxlength="30" autocomplete="name" placeholder="실명"></label>
+          <label class="ed-f"><span>휴대전화번호</span><input id="aPhone" type="tel" inputmode="numeric" maxlength="13" autocomplete="tel" placeholder="010-1234-5678"></label>
+          <label class="ed-f"><span>닉네임</span><input id="aNick" maxlength="20" placeholder="일정에 작성자로 보여요"></label>
+        </div>
         <label class="ed-f"><span>이메일</span><input id="aEmail" type="email" autocomplete="email" placeholder="you@example.com"></label>
         <label class="ed-f"><span>비밀번호</span><input id="aPw" type="password" autocomplete="current-password" placeholder="6자 이상"></label>
+        <label class="auth-agree signup-only" hidden>
+          <input type="checkbox" id="aAgree">
+          <span>[필수] 개인정보 수집·이용에 동의합니다. <a href="privacy.html" target="_blank">내용 보기</a><br>
+          <small>이름·휴대전화번호·이메일을 회원 확인과 연락 목적으로 수집하고, 탈퇴하면 지체 없이 삭제해요. 이름과 번호는 다른 회원에게 보이지 않아요.</small></span>
+        </label>
         <p class="auth-msg" id="aMsg" role="status"></p>
         <button class="btn btn-primary auth-submit" id="aSubmit">로그인</button>
       </form>
@@ -29,7 +45,7 @@
   <script src="js/common.js"></script>
   <script>
     let mode = 'login';
-    const next = param('next') || 'index.html';
+    const next = param('next') || sessionStorage.getItem('loginNext') || 'index.html';
     const msg = (text, ok) => { $('#aMsg').textContent = text; $('#aMsg').classList.toggle('ok', !!ok); };
 
     /* Supabase 영어 오류를 알아듣기 쉬운 말로 */
@@ -41,26 +57,75 @@
     };
     const ko = (m) => KO[m] || (m.includes('rate limit') ? '요청이 너무 많아요. 잠시 후 다시 시도해 주세요.' : m);
 
+    /* 01012345678 → 010-1234-5678 */
+    function formatPhone(v) {
+      const d = v.replace(/\D/g, '').slice(0, 11);
+      if (d.length < 4) return d;
+      if (d.length < 8) return `${d.slice(0, 3)}-${d.slice(3)}`;
+      return d.length === 11 ? `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}` : `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}`;
+    }
+    const validPhone = (v) => /^01[016789]-\d{3,4}-\d{4}$/.test(v);
+    $('#aPhone').addEventListener('input', (e) => { e.target.value = formatPhone(e.target.value); });
+
     function setMode(m) {
       mode = m;
       $$('.auth-tabs button').forEach((b) => b.classList.toggle('on', b.dataset.mode === m));
-      $('.nick-field').hidden = m !== 'signup';
+      $$('.signup-only').forEach((el) => { el.hidden = m !== 'signup'; });
       $('#aSubmit').textContent = m === 'signup' ? '가입하기' : '로그인';
+      $('#naverWord').textContent = m === 'signup' ? '시작하기' : '로그인';
       $('#aPw').autocomplete = m === 'signup' ? 'new-password' : 'current-password';
       msg('');
     }
     $$('.auth-tabs button').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
 
-    ready.then(() => { if (me.user) location.replace(next); });
+    /* ── 네이버 로그인 ── */
+    if (NAVER_CLIENT_ID) $('#naverBox').hidden = false;
+    $('#naverBtn').addEventListener('click', () => {
+      if (mode === 'signup' && !$('#aAgree').checked) return msg('개인정보 수집·이용에 동의해 주세요.');
+      const state = crypto.randomUUID();
+      sessionStorage.setItem('naverState', state);
+      sessionStorage.setItem('loginNext', next);
+      location.href = 'https://nid.naver.com/oauth2.0/authorize?' + new URLSearchParams({
+        response_type: 'code', client_id: NAVER_CLIENT_ID, redirect_uri: NAVER_CALLBACK, state,
+      });
+    });
 
+    /* 네이버에서 돌아온 경우: code를 서버 함수에 보내 확인 → 1회용 토큰으로 로그인 */
+    async function finishNaver(code, state) {
+      msg('네이버 로그인 중이에요…', true);
+      if (state !== sessionStorage.getItem('naverState')) return msg('로그인 요청이 맞지 않아요. 다시 시도해 주세요.');
+      sessionStorage.removeItem('naverState');
+      const { data, error } = await sb.functions.invoke('naver-login', { body: { code, state } });
+      if (error || !data?.token_hash) return msg('네이버 로그인에 실패했어요. 잠시 후 다시 시도해 주세요.');
+      const { error: e2 } = await sb.auth.verifyOtp({ token_hash: data.token_hash, type: 'email' });
+      if (e2) return msg('네이버 로그인에 실패했어요. 잠시 후 다시 시도해 주세요.');
+      sessionStorage.removeItem('loginNext');
+      location.replace(next);
+    }
+
+    ready.then(() => {
+      const code = param('code');
+      if (code) return finishNaver(code, param('state'));
+      if (param('error')) msg('네이버 로그인을 취소했어요.');
+      if (me.user) location.replace(next);
+    });
+
+    /* ── 이메일 로그인·가입 ── */
     $('#authForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       if (!sb) return msg('서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.');
       const email = $('#aEmail').value.trim();
       const password = $('#aPw').value;
       const nickname = $('#aNick').value.trim();
+      const realName = $('#aName').value.trim();
+      const phone = $('#aPhone').value.trim();
+      if (mode === 'signup') {
+        if (!realName) return msg('이름을 입력해 주세요.');
+        if (!validPhone(phone)) return msg('휴대전화번호를 010-1234-5678 형식으로 입력해 주세요.');
+        if (!nickname) return msg('닉네임을 입력해 주세요.');
+      }
       if (!email || !password) return msg('이메일과 비밀번호를 입력해 주세요.');
-      if (mode === 'signup' && !nickname) return msg('닉네임을 입력해 주세요.');
+      if (mode === 'signup' && !$('#aAgree').checked) return msg('개인정보 수집·이용에 동의해 주세요.');
       $('#aSubmit').disabled = true;
       try {
         if (mode === 'login') {
@@ -68,16 +133,14 @@
           if (error) return msg(ko(error.message));
           location.replace(next);
         } else {
-          /* 인증 메일 링크를 누르면 돌아올 주소 (웹에 올린 뒤에만 의미 있음) */
-          const opts = { data: { nickname } };
+          /* 이름·번호는 가입과 동시에 DB 트리거가 본인·관리자만 보는 테이블에 저장 */
+          const opts = { data: { nickname, real_name: realName, phone, provider: 'email', agreed: true } };
           if (location.protocol.startsWith('http')) opts.emailRedirectTo = location.href.split('?')[0];
           const { data, error } = await sb.auth.signUp({ email, password, options: opts });
           if (error) return msg(ko(error.message));
           if (data.session) return location.replace(next);
-          msg(`${email}로 인증 메일을 보냈어요. 메일의 링크를 누른 뒤 여기서 로그인해 주세요.`, true);
           setMode('login');
-          $('#aMsg').textContent = `${email}로 인증 메일을 보냈어요. 메일의 링크를 누른 뒤 로그인해 주세요.`;
-          $('#aMsg').classList.add('ok');
+          msg(`${email}로 인증 메일을 보냈어요. 메일의 링크를 누른 뒤 로그인해 주세요.`, true);
         }
       } finally {
         $('#aSubmit').disabled = false;

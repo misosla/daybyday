@@ -41,8 +41,30 @@
           </tr>`;
         }).join('')}</tbody></table>` : '<div class="empty"><p>들어온 신고가 없어요.</p></div>'}
     </section>
-    ${samplesHTML()}`;
+    ${samplesHTML()}
+    <section class="sec" id="members"><div class="sec-hd"><div><h2>회원</h2><p>불러오는 중…</p></div></div></section>`;
+    loadMembers();
 
+
+    /* ── 회원 목록: 닉네임(공개) + 실명·연락처(관리자만) ── */
+    async function loadMembers() {
+      const [pub, priv] = await Promise.all([
+        sb.from('profiles').select('id, nickname, is_admin, created_at').order('created_at', { ascending: false }),
+        sb.from('private_profiles').select('user_id, real_name, phone, provider, agreed_at'),
+      ]);
+      const box = $('#members');
+      if (pub.error) { $('p', box).textContent = '회원 목록을 불러오지 못했어요.'; return; }
+      const info = Object.fromEntries((priv.data || []).map((x) => [x.user_id, x]));
+      $('p', box).textContent = `${pub.data.length}명${priv.error ? ' · 실명·연락처 테이블이 아직 없어요 (supabase/private.sql 실행 필요)' : ''}`;
+      box.insertAdjacentHTML('beforeend', `<table class="sum-table adm-table">
+        <thead><tr><th>닉네임</th><th>이름</th><th>휴대전화번호</th><th>가입 방법</th><th>가입일</th></tr></thead>
+        <tbody>${pub.data.map((u) => {
+          const p = info[u.id] || {};
+          return `<tr><td><b>${esc(u.nickname)}</b>${u.is_admin ? ' <span class="tag">관리자</span>' : ''}</td>
+            <td>${esc(p.real_name || '—')}</td><td>${esc(p.phone || '—')}</td>
+            <td class="muted">${p.provider === 'naver' ? '네이버' : '이메일'}</td><td class="muted">${u.created_at.slice(0, 10)}</td></tr>`;
+        }).join('')}</tbody></table>`);
+    }
     /* ── 예시 일정(js/data.js) → DB로 옮겨서 사이트에서 수정할 수 있게 ── */
     function samplesHTML() {
       const left = TRIPS.filter((t) => !t.fromDb);

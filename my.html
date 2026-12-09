@@ -18,6 +18,15 @@
       <div class="sec-hd"><div><h2>저장한 일정</h2></div></div>
       <div id="saved"></div>
     </section>
+    <section class="sec">
+      <div class="sec-hd"><div><h2>내 정보</h2><p>이름과 휴대전화번호는 나와 관리자만 볼 수 있어요.</p></div></div>
+      <form class="my-info" id="infoForm" novalidate>
+        <label class="ed-f"><span>이름</span><input id="iName" maxlength="30" autocomplete="name"></label>
+        <label class="ed-f"><span>휴대전화번호</span><input id="iPhone" type="tel" inputmode="numeric" maxlength="13" placeholder="010-1234-5678"></label>
+        <button class="btn btn-primary" id="iSave">저장</button>
+      </form>
+      <p class="muted sm" id="iProvider"></p>
+    </section>
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -40,6 +49,34 @@
       : '<div class="empty"><p>저장한 일정이 없어요.</p></div>';
     bindCardSave();
     if (param('deleted')) { toast('삭제했어요'); history.replaceState(null, '', 'my.html'); }
+    loadInfo();
+  });
+
+  /* ── 내 정보 (실명·연락처) ── */
+  const fmtPhone = (v) => {
+    const d = v.replace(/\D/g, '').slice(0, 11);
+    if (d.length < 4) return d;
+    if (d.length < 8) return `${d.slice(0, 3)}-${d.slice(3)}`;
+    return d.length === 11 ? `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}` : `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}`;
+  };
+  async function loadInfo() {
+    const { data, error } = await sb.from('private_profiles').select('real_name, phone, provider').eq('user_id', me.user.id).maybeSingle();
+    if (error) { $('#iProvider').textContent = '내 정보를 불러오지 못했어요.'; return; }
+    $('#iName').value = data?.real_name || '';
+    $('#iPhone').value = data?.phone || '';
+    if (data?.provider === 'naver') $('#iProvider').textContent = '네이버로 가입한 계정이에요. 네이버로 다시 로그인하면 네이버에 등록된 이름·번호로 바뀌어요.';
+  }
+  $('#iPhone').addEventListener('input', (e) => { e.target.value = fmtPhone(e.target.value); });
+  $('#infoForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const real_name = $('#iName').value.trim();
+    const phone = $('#iPhone').value.trim();
+    if (!real_name) return toast('이름을 입력해 주세요');
+    if (!/^01[016789]-\d{3,4}-\d{4}$/.test(phone)) return toast('휴대전화번호를 010-1234-5678 형식으로 입력해 주세요');
+    $('#iSave').disabled = true;
+    const { error } = await sb.from('private_profiles').upsert({ user_id: me.user.id, real_name, phone, agreed_at: new Date().toISOString() });
+    $('#iSave').disabled = false;
+    toast(error ? '저장하지 못했어요' : '저장했어요');
   });
   </script>
 </body>

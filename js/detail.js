@@ -94,7 +94,7 @@ function headHTML() {
         <button class="act ${liked ? 'on' : ''}" data-act="likes">${ICON.heart} <span>${countOf('likes').toLocaleString()}</span></button>
         <button class="act ${saved ? 'on' : ''}" data-act="saves">${ICON.bookmark} <span>${countOf('saves').toLocaleString()}</span></button>
         <button class="act" data-share>${ICON.share} 공유</button>
-        ${t.mine || (me.admin && t.fromDb) ? `<a class="act" href="edit.html?id=${t.id}">수정</a><button class="act act-ghost" data-delete>삭제</button>` : '<button class="act act-ghost" data-report>신고</button>' + (me.admin && t.fromDb ? '<button class="act act-ghost" data-delete>관리자 삭제</button>' : '')}
+        ${t.mine ? "" : '<button class="act act-ghost" data-report>신고</button>'}
       </div>
     </div>
   </div>
@@ -284,6 +284,15 @@ function stayHTML() {
   </section>`;
 }
 
+/* 수정·삭제는 본문 맨 아래에 (작성자 본인, 관리자) */
+function ownerBarHTML() {
+  if (!t.mine && !(me.admin && t.fromDb)) return '';
+  return `<div class="owner-bar">
+    <span class="muted sm">${t.mine ? '내가 올린 일정이에요' : '관리자 권한으로 관리할 수 있어요'}</span>
+    <div><a class="btn btn-line btn-sm" href="edit.html?id=${t.id}">수정</a><button class="btn btn-line btn-sm owner-del" data-delete>삭제</button></div>
+  </div>`;
+}
+
 function tipsHTML() {
   return `<section class="d-sec" id="s-tips">
     <h2>팁과 후기</h2>
@@ -366,7 +375,7 @@ $('#detail').innerHTML = `
         <a href="#s-summary">일정 요약</a><a href="#s-days">일차별 일정</a><a href="#s-cost">경비</a>
         <a href="#s-stay">숙소</a><a href="#s-tips">팁·후기</a><a href="#s-comments">댓글</a>
       </nav>
-      ${summaryHTML()}${daysHTML()}${costHTML()}${stayHTML()}${tipsHTML()}${commentsHTML()}
+      ${summaryHTML()}${daysHTML()}${costHTML()}${stayHTML()}${tipsHTML()}${commentsHTML()}${ownerBarHTML()}
     </div>
     ${asideHTML()}
   </div>

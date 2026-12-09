@@ -128,6 +128,7 @@
 | `my.html` | 내 일정 (내가 올린 일정, 저장한 일정) |
 | `login.html` | 로그인·회원가입 (이메일 + 비밀번호) |
 | `admin.html` | 관리자 전용: 신고된 일정 목록, 일정 삭제·신고 정리 |
+| `privacy.html` | 개인정보 처리방침 |
 | `js/data.js` | 샘플 일정 데이터 |
 
 - 테마 섹션(미식여행, 초특가 여행, 고품격 여행 등)은 기획서의 카테고리(테마·예산·동행)를 조합해서 자동으로 묶어요. 설정은 `js/common.js`의 `COLLECTIONS`에 있어요.
@@ -135,6 +136,8 @@
 - 처음 한 번 `supabase/schema.sql` 내용을 Supabase 대시보드 → SQL Editor에서 실행해야 테이블·권한·사진 저장소가 만들어져요.
 - 관리자 기능은 `supabase/admin.sql`을 이어서 실행하고, 맨 아래 주석의 update 문으로 관리자 계정을 지정해요. 관리자는 헤더의 "관리"(admin.html)에서 신고를 보고, 어떤 일정·댓글이든 삭제할 수 있어요.
 - 예시 일정(`js/data.js`)은 관리 페이지의 "예시 일정 DB로 옮기기" 버튼으로 한 번 옮기면 사이트에서 수정할 수 있어요. 원래 작성자·작성일·좋아요 수·댓글은 data 안에 그대로 남고, 예전 주소(`detail.html?id=osaka-food`)도 계속 열려요.
+- 회원가입 때 받는 이름·휴대전화번호는 `supabase/private.sql`로 만든 `private_profiles` 테이블에 저장돼요. 본인과 관리자만 볼 수 있어요.
+- 네이버 로그인은 `supabase/functions/naver-login`(Edge Function)이 네이버 토큰을 확인하고 Supabase 로그인 토큰을 만들어요. Secrets에 `NAVER_CLIENT_ID`, `NAVER_CLIENT_SECRET`을 넣고, `js/common.js`의 `NAVER_CLIENT_ID`를 채우면 로그인 화면에 버튼이 나와요.
 - `js/common.js`의 키는 공개용(publishable) 키라 올려도 괜찮아요. service_role 키는 절대 코드에 넣지 마세요.
 - 금액은 실제 가격을 조회한 값이 아니라 대략적인 **최대 예상 금액**(참고용)이에요. 샘플 추정치에 20% 여유를 더해 보기 좋은 단위로 올려서 보여줘요. 계산은 `js/common.js`의 `maxOf`에 있어요.
 - 상세 페이지에는 일차마다 **동선 근처 추천 맛집**(`RESTAURANTS`)과 예산별 **추천 숙소**(`HOTELS`)가 함께 나와요. 둘 다 `js/data.js`에 있는 예시 데이터라서 방문·예약 전에 확인이 필요해요.

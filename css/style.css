@@ -604,3 +604,32 @@ button.hd-link { background: none; border: 0; padding: 0; cursor: pointer; font-
   .card-foot { flex-direction: column; align-items: flex-start; gap: 2px; margin-top: 6px; }
   .card-foot b, .card-foot strong { white-space: nowrap; }
 }
+
+/* 네이버 로그인 · 가입 동의 */
+.auth-social { margin-bottom: 4px; }
+.btn-naver { width: 100%; height: 48px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 6px; background: #03c75a; color: #fff; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+.btn-naver b { font-size: 18px; font-weight: 900; }
+.auth-note { margin: 8px 0 0; font-size: 12px; color: #888; line-height: 1.5; }
+.auth-note a, .auth-agree a { color: #1f5c4b; text-decoration: underline; }
+.auth-or { display: flex; align-items: center; gap: 10px; margin: 18px 0 14px; font-size: 12px; color: #999; }
+.auth-or::before, .auth-or::after { content: ''; flex: 1; height: 1px; background: #e5e5e5; }
+.auth .signup-only[hidden] { display: none; }
+.auth div.signup-only { display: flex; flex-direction: column; gap: 14px; }
+.auth-agree { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; line-height: 1.5; cursor: pointer; }
+.auth-agree input { margin-top: 3px; accent-color: #1f5c4b; }
+.auth-agree small { color: #888; font-size: 12px; }
+/* 개인정보 처리방침 */
+.policy { max-width: 760px; padding: 48px 20px 96px; line-height: 1.75; }
+.policy h1 { font-size: 26px; font-weight: 800; margin-bottom: 8px; }
+.policy h2 { font-size: 17px; font-weight: 800; margin: 32px 0 8px; }
+.policy table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 8px 0; }
+.policy th, .policy td { border: 1px solid #e5e5e5; padding: 8px 10px; text-align: left; vertical-align: top; }
+.policy th { background: #fafafa; }
+.policy ul { padding-left: 20px; }
+/* 내 정보 */
+.my-info { display: grid; grid-template-columns: 1fr 1fr auto; gap: 12px; align-items: end; max-width: 640px; }
+.my-info input { height: 42px; padding: 0 12px; border: 1px solid #d9d9d9; border-radius: 6px; font: inherit; }
+@media (max-width: 720px) { .my-info { grid-template-columns: 1fr; } }
+.owner-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 48px; padding: 16px 0; border-top: 1px solid var(--line); }
+.owner-bar .btn + .btn { margin-left: 6px; }
+.owner-del { color: #c0392b; }

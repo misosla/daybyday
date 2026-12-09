@@ -454,3 +454,10 @@ if (!me.user) {
 } else {
   render();
 }
+
+/* 입력 중 엔터를 눌러도 저장되지 않게. 저장은 '올리기/수정 완료' 버튼으로만 (여러 줄 칸에서는 줄바꿈) */
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' || e.isComposing) return;
+  const el = e.target;
+  if (el.closest('#edForm') && el.tagName === 'INPUT') e.preventDefault();
+});
