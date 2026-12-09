@@ -546,3 +546,61 @@ button.hd-link { background: none; border: 0; padding: 0; cursor: pointer; font-
 .ed-map-foot { margin: 6px 0 0; font-size: 12px; color: #888; }
 .ed-map-foot a { color: #1f5c4b; margin-left: 4px; }
 @media (max-width: 720px) { .day-route { margin-left: 0; } }
+
+/* ───────── 휴대폰: 전체적으로 작고 촘촘하게 ───────── */
+@media (max-width: 720px) {
+  body { font-size: 14px; }
+  .wrap { padding: 0 16px; }
+
+  /* 헤더: 54 + 1 + 44 + 1 = 100px → 아래 sticky 위치도 100px */
+  .hd-top { height: 54px; gap: 10px; }
+  .logo { font-size: 18px; }
+  .hd-right { gap: 10px; }
+  .hd-right .btn { padding: 6px 10px; font-size: 13px; }
+  .hd-nav-in { height: 44px; }
+  .nav-item > a { padding: 0 11px; font-size: 14px; }
+  .all-btn { font-size: 14px; }
+  .r-tabs-bar, .d-tabs { top: 100px; }
+  .d-sec { scroll-margin-top: 150px; }
+  .day { scroll-margin-top: 160px; }
+
+  /* 메인·지역 상단 */
+  .m-hero-in { padding: 44px 16px 36px; }
+  .m-hero h1 { font-size: 26px; letter-spacing: -.5px; }
+  .m-hero p { font-size: 13px; }
+  .m-search { margin-top: 18px; padding: 6px; border-radius: 10px; }
+  .r-hero-in { padding: 28px 16px 24px; }
+  .r-hero h1 { font-size: 26px; }
+  .r-hero-sub { font-size: 14px; }
+
+  /* 섹션 · 카드 */
+  .sec { padding: 28px 0 4px; }
+  .sec-hd { margin-bottom: 14px; }
+  .sec-hd h2 { font-size: 19px; }
+  .dest { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .dest-card, .dest-more { aspect-ratio: 4 / 3; }
+  .dest-txt { left: 12px; bottom: 10px; }
+  .dest-txt b { font-size: 18px; }
+  .dest-txt small, .dest-txt em { font-size: 11px; }
+  .circle-img { width: 84px; height: 84px; }
+  .circle-txt { font-size: 13px; }
+  .grid { gap: 18px 10px; }
+  .card-title { font-size: 14px; }
+
+  /* 일정 상세 */
+  .gallery { height: 200px; }
+  .d-head h1 { font-size: 22px; }
+  .info-grid b { font-size: 14px; }
+  .d-tabs { margin-top: 24px; }
+  .d-tabs a { padding: 12px 10px; font-size: 14px; }
+  .d-sec { padding-top: 32px; }
+  .d-sec h2 { font-size: 19px; }
+  .day-hd { flex-wrap: wrap; gap: 10px; }
+  .day-hd h3 { font-size: 16px; }
+  .day-route { margin-left: 0; }
+  .tl-card h4 { font-size: 15px; }
+}
+@media (max-width: 720px) {
+  .card-foot { flex-direction: column; align-items: flex-start; gap: 2px; margin-top: 6px; }
+  .card-foot b, .card-foot strong { white-space: nowrap; }
+}
