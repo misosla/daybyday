@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>로그인 | 데이바이데이</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main class="wrap auth">
+    <div class="auth-box">
+      <div class="auth-tabs">
+        <button class="on" data-mode="login">로그인</button>
+        <button data-mode="signup">회원가입</button>
+      </div>
+      <form id="authForm" novalidate>
+        <label class="ed-f nick-field" hidden><span>닉네임</span><input id="aNick" maxlength="20" placeholder="일정에 작성자로 보여요"></label>
+        <label class="ed-f"><span>이메일</span><input id="aEmail" type="email" autocomplete="email" placeholder="you@example.com"></label>
+        <label class="ed-f"><span>비밀번호</span><input id="aPw" type="password" autocomplete="current-password" placeholder="6자 이상"></label>
+        <p class="auth-msg" id="aMsg" role="status"></p>
+        <button class="btn btn-primary auth-submit" id="aSubmit">로그인</button>
+      </form>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/data.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    let mode = 'login';
+    const next = param('next') || 'index.html';
+    const msg = (text, ok) => { $('#aMsg').textContent = text; $('#aMsg').classList.toggle('ok', !!ok); };
+
+    /* Supabase 영어 오류를 알아듣기 쉬운 말로 */
+    const KO = {
+      'Invalid login credentials': '이메일 또는 비밀번호가 맞지 않아요.',
+      'Email not confirmed': '메일 인증이 아직 안 됐어요. 받은편지함의 인증 링크를 눌러 주세요.',
+      'User already registered': '이미 가입된 이메일이에요. 로그인해 주세요.',
+      'Password should be at least 6 characters.': '비밀번호는 6자 이상이어야 해요.',
+    };
+    const ko = (m) => KO[m] || (m.includes('rate limit') ? '요청이 너무 많아요. 잠시 후 다시 시도해 주세요.' : m);
+
+    function setMode(m) {
+      mode = m;
+      $$('.auth-tabs button').forEach((b) => b.classList.toggle('on', b.dataset.mode === m));
+      $('.nick-field').hidden = m !== 'signup';
+      $('#aSubmit').textContent = m === 'signup' ? '가입하기' : '로그인';
+      $('#aPw').autocomplete = m === 'signup' ? 'new-password' : 'current-password';
+      msg('');
+    }
+    $$('.auth-tabs button').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
+
+    ready.then(() => { if (me.user) location.replace(next); });
+
+    $('#authForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!sb) return msg('서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.');
+      const email = $('#aEmail').value.trim();
+      const password = $('#aPw').value;
+      const nickname = $('#aNick').value.trim();
+      if (!email || !password) return msg('이메일과 비밀번호를 입력해 주세요.');
+      if (mode === 'signup' && !nickname) return msg('닉네임을 입력해 주세요.');
+      $('#aSubmit').disabled = true;
+      try {
+        if (mode === 'login') {
+          const { error } = await sb.auth.signInWithPassword({ email, password });
+          if (error) return msg(ko(error.message));
+          location.replace(next);
+        } else {
+          /* 인증 메일 링크를 누르면 돌아올 주소 (웹에 올린 뒤에만 의미 있음) */
+          const opts = { data: { nickname } };
+          if (location.protocol.startsWith('http')) opts.emailRedirectTo = location.href.split('?')[0];
+          const { data, error } = await sb.auth.signUp({ email, password, options: opts });
+          if (error) return msg(ko(error.message));
+          if (data.session) return location.replace(next);
+          msg(`${email}로 인증 메일을 보냈어요. 메일의 링크를 누른 뒤 여기서 로그인해 주세요.`, true);
+          setMode('login');
+          $('#aMsg').textContent = `${email}로 인증 메일을 보냈어요. 메일의 링크를 누른 뒤 로그인해 주세요.`;
+          $('#aMsg').classList.add('ok');
+        }
+      } finally {
+        $('#aSubmit').disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

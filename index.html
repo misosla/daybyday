@@ -39,9 +39,11 @@
     </div>
   </main>
 
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/data.js"></script>
   <script src="js/common.js"></script>
   <script>
+  ready.then(() => {
     /* 대륙 탭 → 그 대륙의 도시(지역) 카드. 지역이 아직 없는 대륙은 나라 카드로 */
     function renderDest(contId) {
       $$('#destTabs .tab').forEach((x) => x.classList.toggle('on', x.dataset.cont === contId));
@@ -74,6 +76,7 @@
       <section class="sec"><div class="sec-hd"><div><h2>최근 올라온 일정</h2></div></div>
         <div class="grid">${recent.slice(0, 4).map((t) => cardHTML(t)).join('')}</div></section>`;
     bindCardSave();
+  });
   </script>
 </body>
 </html>

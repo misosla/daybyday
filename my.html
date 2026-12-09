@@ -10,7 +10,7 @@
 <body>
   <main class="wrap">
     <section class="sec">
-      <div class="sec-hd"><div><h2>내가 올린 일정</h2><p>로그인 기능 전이라 이 브라우저에 저장된 일정만 보여요.</p></div>
+      <div class="sec-hd"><div><h2>내가 올린 일정</h2></div>
         <a class="btn btn-primary btn-sm" href="edit.html">일정 올리기</a></div>
       <div id="mine"></div>
     </section>
@@ -20,9 +20,16 @@
     </section>
   </main>
 
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/data.js"></script>
   <script src="js/common.js"></script>
   <script>
+  ready.then(() => {
+    if (!me.user) {
+      $('main').innerHTML = `<div class="empty" style="margin:80px 0"><p>로그인하면 내가 올린 일정과 저장한 일정을 볼 수 있어요.</p>
+        <a class="btn btn-primary" href="login.html?next=my.html">로그인</a></div>`;
+      return;
+    }
     const mine = TRIPS.filter((t) => t.mine);
     $('#mine').innerHTML = mine.length
       ? `<div class="grid">${mine.map((t) => `<div>${cardHTML(t)}<div class="my-actions"><a href="edit.html?id=${t.id}">수정</a></div></div>`).join('')}</div>`
@@ -33,6 +40,7 @@
       : '<div class="empty"><p>저장한 일정이 없어요.</p></div>';
     bindCardSave();
     if (param('deleted')) { toast('삭제했어요'); history.replaceState(null, '', 'my.html'); }
+  });
   </script>
 </body>
 </html>

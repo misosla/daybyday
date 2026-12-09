@@ -64,18 +64,66 @@ const img = (seed, w = 800, h = 600) => `https://picsum.photos/seed/${encodeURIC
 const region = (id) => REGIONS.find((r) => r.id === id);
 const country = (id) => COUNTRIES.find((c) => c.id === id);
 const trip = (id) => TRIPS.find((t) => t.id === id);
-/* 내가 올린 일정·직접 추가한 지역 (서버 연결 전: 이 브라우저 localStorage에 저장) */
-const myStore = {
-  read(k) { try { return JSON.parse(localStorage.getItem('dbd:' + k)) || []; } catch { return []; } },
-  write(k, v) { localStorage.setItem('dbd:' + k, JSON.stringify(v)); },
-  trips() { return this.read('mytrips'); },
-  regions() { return this.read('myregions'); },
-};
-REGIONS.push(...myStore.regions());
-TRIPS.unshift(...myStore.trips());
+/* ───────── Supabase: 로그인 · 회원이 올린 일정 · 좋아요/저장/댓글 ─────────
+ * publishable 키는 브라우저에 공개되는 키예요. 실제 권한은 DB 규칙(supabase/schema.sql)으로 막아요. */
+const SUPABASE_URL = 'https://fobscemitjwebwngfufu.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_k53lpD7Tn2iFFyz5mDnV4Q_IRDAoc1H';
+const sb = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
+const me = { user: null, nickname: '', likes: new Set(), saves: new Set() };
 
-/* 금액: 샘플 데이터는 추정치라 여유를 더해 '최대'로 보여주고, 내가 올린 일정은 입력한 최대 금액 그대로 */
-const tv = (t, n) => (t.mine ? Number(n) || 0 : maxOf(n));
+/* DB 행 → 화면에서 쓰는 일정 객체 */
+function rowToTrip(row, tripCounts) {
+  const d = row.data || {};
+  if (d.customRegion && !region(d.customRegion.id)) REGIONS.push(d.customRegion);
+  return {
+    ...d, id: row.id, region: row.region, title: row.title,
+    fromDb: true, userId: row.user_id, mine: !!me.user && row.user_id === me.user.id,
+    author: { name: row.profiles?.nickname || '여행자', trips: tripCounts[row.user_id] || 1 },
+    createdAt: row.created_at.slice(0, 10), likes: 0, saves: 0, comments: [],
+    themes: d.themes || [], stay: d.stay || [], tips: d.tips || [], schedule: d.schedule || [],
+  };
+}
+
+async function loadRemote() {
+  if (!sb) return;
+  const { data: { session } } = await sb.auth.getSession();
+  me.user = session?.user || null;
+  const jobs = [sb.from('trips').select('id, user_id, region, title, data, created_at, profiles(nickname)').order('created_at', { ascending: false })];
+  if (me.user) {
+    jobs.push(
+      sb.from('likes').select('trip_id').eq('user_id', me.user.id),
+      sb.from('saves').select('trip_id').eq('user_id', me.user.id),
+      sb.from('profiles').select('nickname').eq('id', me.user.id).maybeSingle(),
+    );
+  }
+  const [trips, likes, saves, prof] = await Promise.all(jobs);
+  if (trips.error) console.warn('일정을 불러오지 못했어요', trips.error.message);
+  else {
+    const counts = {};
+    trips.data.forEach((r) => { counts[r.user_id] = (counts[r.user_id] || 0) + 1; });
+    TRIPS.unshift(...trips.data.map((r) => rowToTrip(r, counts)));
+  }
+  if (me.user) {
+    (likes.data || []).forEach((x) => me.likes.add(x.trip_id));
+    (saves.data || []).forEach((x) => me.saves.add(x.trip_id));
+    me.nickname = prof.data?.nickname || me.user.user_metadata?.nickname || '여행자';
+  }
+}
+
+/* 페이지 스크립트는 데이터가 준비된 뒤에 실행: <script>boot('js/xxx.js')</script> */
+const ready = loadRemote().catch((e) => console.warn(e)).then(() => renderAuthArea());
+function boot(src) {
+  ready.then(() => { const s = document.createElement('script'); s.src = src; document.body.appendChild(s); });
+}
+
+function goLogin(msg = '로그인이 필요해요') {
+  toast(msg);
+  const here = location.pathname.split('/').pop() + location.search;
+  setTimeout(() => { location.href = `login.html?next=${encodeURIComponent(here)}`; }, 700);
+}
+
+/* 금액: 샘플 데이터는 추정치라 여유를 더해 '최대'로 보여주고, 회원이 올린 일정은 입력한 최대 금액 그대로 */
+const tv = (t, n) => (t.fromDb ? Number(n) || 0 : maxOf(n));
 const totalCost = (t) => Object.values(t.cost || {}).reduce((a, b) => a + tv(t, b), 0);
 const coverOf = (t, w, h) => t.cover || img(t.id, w, h);
 const durationLabel = (t) => (t.nights === 0 ? '당일치기' : `${t.nights}박 ${t.days}일`);
@@ -85,12 +133,21 @@ const monthLabel = (t) => `${t.month.split('-')[0]}년 ${monthNum(t)}월`;
 const season = (t) => { const m = monthNum(t); return m >= 3 && m <= 5 ? '봄' : m >= 6 && m <= 8 ? '여름' : m >= 9 && m <= 11 ? '가을' : '겨울'; };
 const placeCount = (t) => t.schedule.reduce((a, d) => a + d.places.filter((x) => x.type !== '이동').length, 0);
 
-/* 좋아요·저장 (프로토타입: 브라우저 localStorage) */
+/* 좋아요·저장 (k: 'likes' | 'saves'). 로그인한 회원만 가능, Supabase에 저장 */
 const store = {
-  get(k) { try { return JSON.parse(localStorage.getItem('dbd:' + k)) || []; } catch { return []; } },
-  set(k, v) { localStorage.setItem('dbd:' + k, JSON.stringify(v)); },
-  has(k, id) { return this.get(k).includes(id); },
-  toggle(k, id) { const a = this.get(k); const i = a.indexOf(id); i >= 0 ? a.splice(i, 1) : a.push(id); this.set(k, a); return i < 0; },
+  get(k) { return [...me[k]]; },
+  has(k, id) { return me[k].has(id); },
+  /* 성공하면 true(켜짐)/false(꺼짐), 실패하거나 로그인이 필요하면 null */
+  async toggle(k, id) {
+    if (!me.user) { goLogin(); return null; }
+    const on = !me[k].has(id);
+    const { error } = on
+      ? await sb.from(k).insert({ trip_id: id })
+      : await sb.from(k).delete().eq('user_id', me.user.id).eq('trip_id', id);
+    if (error) { toast('저장하지 못했어요. 잠시 후 다시 시도해 주세요.'); return null; }
+    on ? me[k].add(id) : me[k].delete(id);
+    return on;
+  },
 };
 
 function cardHTML(t, opts = {}) {
@@ -119,11 +176,12 @@ function cardHTML(t, opts = {}) {
 }
 
 function bindCardSave(root = document) {
-  root.addEventListener('click', (e) => {
+  root.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-save]');
     if (!b) return;
     e.preventDefault();
-    const on = store.toggle('saves', b.dataset.save);
+    const on = await store.toggle('saves', b.dataset.save);
+    if (on === null) return;
     b.classList.toggle('on', on);
     toast(on ? '저장했어요' : '저장을 취소했어요');
   });
@@ -160,6 +218,25 @@ function megaColHTML(cont) {
   return `<div class="mega-col"><a class="mega-h" href="${contURL(cont.id)}">${cont.name}</a><div class="mega-list">${body}</div></div>`;
 }
 
+/* 헤더 오른쪽: 로그인 상태에 따라 */
+function renderAuthArea() {
+  const box = $('#hdRight');
+  if (!box) return;
+  const page = location.pathname.split('/').pop();
+  const next = encodeURIComponent(page === 'login.html' ? 'index.html' : page + location.search);
+  box.innerHTML = me.user
+    ? `<a href="my.html" class="hd-link hd-me">${esc(me.nickname)}님</a>
+       <button class="hd-link" data-logout>로그아웃</button>
+       <a href="edit.html" class="btn btn-primary btn-sm">일정 올리기</a>`
+    : `<a href="login.html?next=${next}" class="hd-link">로그인</a>
+       <a href="edit.html" class="btn btn-primary btn-sm">일정 올리기</a>`;
+}
+document.addEventListener('click', async (e) => {
+  if (!e.target.closest('[data-logout]')) return;
+  await sb.auth.signOut();
+  location.reload();
+});
+
 function renderHeader() {
   const navCont = CONTINENTS.map((cont) => `
     <div class="nav-item"><a href="${contURL(cont.id)}">${cont.name}</a>
@@ -174,8 +251,7 @@ function renderHeader() {
         <input name="q" placeholder="도시나 일정 검색" value="${esc(param('q') || '')}">
         <button aria-label="검색">${ICON.search}</button>
       </form>
-      <div class="hd-right">
-        <a href="my.html" class="hd-link">내 일정</a>
+      <div class="hd-right" id="hdRight">
         <a href="edit.html" class="btn btn-primary btn-sm">일정 올리기</a>
       </div>
     </div>

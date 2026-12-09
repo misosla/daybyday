@@ -1,11 +1,11 @@
 /* 일정 올리기 / 수정
- * 서버 연결 전이라 이 브라우저(localStorage)에 저장. 내가 올린 일정만 수정·삭제 가능.
+ * Supabase에 저장. 사진은 trip-photos 저장소에 올리고 주소만 일정에 넣음. 내가 올린 일정만 수정·삭제 가능(RLS).
  * 폼은 draft(작성 중인 일정)로 그리고, 장소 추가·삭제·순서 변경 때는 화면 값을 draft에 모은 뒤 다시 그림. */
 
 const PLACE_TYPES = ['관광', '맛집', '카페', '쇼핑', '숙소', '체험', '이동'];
 const COST_KEYS = ['항공', '숙소', '식비', '교통', '입장·체험', '쇼핑'];
 const editId = param('id');
-const editing = editId ? myStore.trips().find((x) => x.id === editId) : null;
+const editing = editId ? TRIPS.find((x) => x.id === editId && x.mine) : null;
 
 const blankPlace = () => ({ time: '', type: '관광', name: '', memo: '', cost: '', move: '', photo: '' });
 const blankDay = () => ({ title: '', places: [blankPlace()] });
@@ -253,44 +253,60 @@ function validate() {
   return !errs.length;
 }
 
-function save() {
+/* 화면에서 고른 사진(data:...)을 저장소에 올리고 공개 주소로 바꿈. 이미 올라간 사진은 그대로 */
+async function uploadPhoto(src) {
+  if (!src || !src.startsWith('data:')) return src;
+  const blob = await (await fetch(src)).blob();
+  const path = `${me.user.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+  const { error } = await sb.storage.from('trip-photos').upload(path, blob, { contentType: 'image/jpeg' });
+  if (error) throw error;
+  return sb.storage.from('trip-photos').getPublicUrl(path).data.publicUrl;
+}
+
+let saving = false;
+async function save() {
+  if (saving) return;
   collect();
   if (!validate()) return;
 
-  const regions = myStore.regions();
   let regionId = draft.region;
+  let customRegion = null;
   if (newRegion) {
     regionId = 'my-r-' + Date.now();
-    regions.push({ id: regionId, country: newRegion.country, name: newRegion.name, en: '', airport: null, intro: '' });
+    customRegion = { id: regionId, country: newRegion.country, name: newRegion.name, en: '', airport: null, intro: '' };
+  } else if (editing?.customRegion?.id === regionId) {
+    customRegion = editing.customRegion;
   }
-  const trips = myStore.trips();
-  const id = editing ? editing.id : 'my-' + Date.now();
-  const trip = {
-    id, region: regionId, mine: true,
-    title: draft.title, summary: draft.summary, cover: draft.cover,
-    nights: draft.nights, days: draft.days, month: draft.month,
-    themes: draft.themes, companion: draft.companion, budget: draft.budget,
-    author: { name: '나', trips: trips.length + (editing ? 0 : 1) },
-    likes: editing ? editing.likes : 0, saves: editing ? editing.saves : 0,
-    createdAt: editing ? editing.createdAt : new Date().toISOString().slice(0, 10),
-    cost: draft.cost,
-    stay: draft.stay.filter((s) => s.name),
-    schedule: draft.schedule.map((d, i) => ({
-      title: d.title || `${i + 1}일차`,
-      places: d.places.filter((x) => x.name).map((x) => ({ ...x, cost: Number(x.cost) || 0 })),
-    })),
-    tips: draft.tips, review: draft.review,
-    comments: editing ? editing.comments || [] : [],
-  };
-  const next = editing ? trips.map((x) => (x.id === id ? trip : x)) : [trip, ...trips];
+
+  const btn = $('#edForm button.btn-primary');
+  saving = true; btn.disabled = true; btn.textContent = '저장하는 중…';
   try {
-    myStore.write('mytrips', next);
-    myStore.write('myregions', regions);
-  } catch {
-    toast('사진 용량이 커서 저장하지 못했어요. 사진 수를 줄여 주세요.');
-    return;
+    const cover = await uploadPhoto(draft.cover);
+    const schedule = [];
+    for (const [i, d] of draft.schedule.entries()) {
+      const places = [];
+      for (const x of d.places.filter((p) => p.name)) places.push({ ...x, cost: Number(x.cost) || 0, photo: await uploadPhoto(x.photo) });
+      schedule.push({ title: d.title || `${i + 1}일차`, places });
+    }
+    const data = {
+      summary: draft.summary, cover,
+      nights: draft.nights, days: draft.days, month: draft.month,
+      themes: draft.themes, companion: draft.companion, budget: draft.budget,
+      cost: draft.cost, stay: draft.stay.filter((s) => s.name), schedule,
+      tips: draft.tips, review: draft.review,
+      ...(customRegion ? { customRegion } : {}),
+    };
+    const row = { region: regionId, title: draft.title, data };
+    const res = editing
+      ? await sb.from('trips').update(row).eq('id', editing.id).select('id').single()
+      : await sb.from('trips').insert(row).select('id').single();
+    if (res.error) throw res.error;
+    location.href = `detail.html?id=${res.data.id}&saved=1`;
+  } catch (err) {
+    console.warn(err);
+    toast('저장하지 못했어요. 잠시 후 다시 시도해 주세요.');
+    saving = false; btn.disabled = false; btn.textContent = editing ? '수정 완료' : '올리기';
   }
-  location.href = `detail.html?id=${id}&saved=1`;
 }
 
 /* ── 이벤트 ── */
@@ -327,7 +343,7 @@ document.addEventListener('change', async (e) => {
   }
 });
 
-document.addEventListener('click', (e) => {
+document.addEventListener('click', async (e) => {
   const t = e.target;
   const place = t.closest('.ed-place');
   if (t.closest('[data-add-place]')) {
@@ -354,7 +370,8 @@ document.addEventListener('click', (e) => {
     collect(); draft.stay.splice(Number(t.closest('[data-del-stay]').dataset.delStay), 1); rerender();
   } else if (t.closest('[data-delete]') && editing) {
     if (!confirm('이 일정을 삭제할까요? 되돌릴 수 없어요.')) return;
-    myStore.write('mytrips', myStore.trips().filter((x) => x.id !== editing.id));
+    const { error } = await sb.from('trips').delete().eq('id', editing.id);
+    if (error) return toast('삭제하지 못했어요. 잠시 후 다시 시도해 주세요.');
     location.href = 'my.html?deleted=1';
   }
 });
@@ -365,7 +382,9 @@ document.addEventListener('submit', (e) => {
   save();
 });
 
-if (editId && !editing) {
+if (!me.user) {
+  $('#editor').innerHTML = `<div class="empty" style="margin:80px 0"><p>일정을 올리려면 로그인해 주세요.</p><a class="btn btn-primary" href="login.html?next=${encodeURIComponent(location.pathname.split('/').pop() + location.search)}">로그인</a></div>`;
+} else if (editId && !editing) {
   $('#editor').innerHTML = `<div class="empty"><p>내가 올린 일정만 수정할 수 있어요.</p><a class="btn btn-line" href="index.html">홈으로</a></div>`;
 } else {
   render();

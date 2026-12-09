@@ -15,6 +15,30 @@ const mapLink = (name) => `https://www.google.com/maps/search/?api=1&query=${enc
 const dayCost = (d) => d.places.reduce((a, x) => a + tv(t, x.cost), 0);
 const money = (n) => (n ? manwon(n) : "—");
 
+/* 좋아요·저장 수 = 예시 데이터의 기본값 + 실제 회원들이 누른 수(DB) */
+const dbCount = { likes: me.likes.has(t.id) ? 1 : 0, saves: me.saves.has(t.id) ? 1 : 0 };
+const countOf = (k) => (t[k] || 0) + dbCount[k];
+async function loadCounts() {
+  if (!sb) return;
+  for (const k of ['likes', 'saves']) {
+    const { count, error } = await sb.from(k).select('trip_id', { count: 'exact', head: true }).eq('trip_id', t.id);
+    if (error || count == null) continue;
+    dbCount[k] = count;
+    const span = $(`[data-act="${k}"] span`);
+    if (span) span.textContent = countOf(k).toLocaleString();
+  }
+}
+
+/* 댓글: 예시 댓글 + DB 댓글 */
+let dbComments = [];
+async function loadComments() {
+  if (!sb) return;
+  const { data, error } = await sb.from('comments').select('id, user_id, body, created_at, profiles(nickname)').eq('trip_id', t.id).order('created_at');
+  if (error) return;
+  dbComments = data.map((x) => ({ id: x.id, name: x.profiles?.nickname || '여행자', text: x.body, date: x.created_at.slice(0, 10), mine: me.user && x.user_id === me.user.id }));
+  $('#s-comments').outerHTML = commentsHTML();
+}
+
 /* 일차별 숙박: 그날 '숙소' 장소 → 없으면 전날 숙소 유지, 마지막 날은 귀국 */
 function staysByDay() {
   let cur = t.stay[0]?.name || '';
@@ -34,7 +58,7 @@ function heroHTML() {
 
 /* 내가 올린 일정: 대표 사진 + 장소 사진 중 앞의 2장. 사진이 부족하면 큰 사진 한 장만 */
 function galleryHTML() {
-  if (!t.mine) {
+  if (!t.fromDb) {
     return `<div class="gallery">
     <img class="g-main" src="${img(t.id, 1200, 800)}" alt="">
     <img src="${img(t.id + '-g1', 600, 400)}" alt="">
@@ -60,8 +84,8 @@ function headHTML() {
       <span class="avatar">${esc(t.author.name[0])}</span>
       <div><b>${esc(t.author.name)}</b><small>공유한 일정 ${t.author.trips}개 · ${t.createdAt.replaceAll('-', '.')} 작성</small></div>
       <div class="d-actions">
-        <button class="act ${liked ? 'on' : ''}" data-act="likes">${ICON.heart} <span>${(t.likes + (liked ? 1 : 0)).toLocaleString()}</span></button>
-        <button class="act ${saved ? 'on' : ''}" data-act="saves">${ICON.bookmark} <span>${(t.saves + (saved ? 1 : 0)).toLocaleString()}</span></button>
+        <button class="act ${liked ? 'on' : ''}" data-act="likes">${ICON.heart} <span>${countOf('likes').toLocaleString()}</span></button>
+        <button class="act ${saved ? 'on' : ''}" data-act="saves">${ICON.bookmark} <span>${countOf('saves').toLocaleString()}</span></button>
         <button class="act" data-share>${ICON.share} 공유</button>
         ${t.mine ? `<a class="act" href="edit.html?id=${t.id}">수정</a><button class="act act-ghost" data-delete>삭제</button>` : '<button class="act act-ghost" data-report>신고</button>'}
       </div>
@@ -115,7 +139,7 @@ function daysHTML() {
 
 function placeHTML(x, key) {
   const m = TYPE_META[x.type] || TYPE_META.관광;
-  const photo = t.mine ? x.photo : (x.type !== '이동' ? img(t.id + '-' + key, 300, 300) : '');
+  const photo = t.fromDb ? x.photo : (x.type !== '이동' ? img(t.id + '-' + key, 300, 300) : '');
   return `<li class="tl-item">
     <span class="tl-time">${x.time}</span>
     <span class="tl-dot ${m.cls}">${Number(key.split('-')[1]) + 1}</span>
@@ -140,12 +164,12 @@ function costHTML() {
   if (!entries.length) return `<section class="d-sec" id="s-cost"><h2>경비</h2><p class="muted">경비 정보가 없어요.</p></section>`;
   const max = entries[0][1];
   return `<section class="d-sec" id="s-cost">
-    <h2>경비 <small>1인, ${t.mine ? "작성자가 적은 최대 금액" : "대략적인 최대치"}</small></h2>
+    <h2>경비 <small>1인, ${t.fromDb ? "작성자가 적은 최대 금액" : "대략적인 최대치"}</small></h2>
     <div class="cost-box">
       <div class="cost-total"><small>1인 최대</small><b>${maxLabel(total)}</b><p>항공 제외 하루 최대 ${manwon(Math.ceil((total - tv(t, t.cost.항공 || 0)) / t.days / 10000) * 10000)}</p></div>
       <ul class="bars">${entries.map(([k, v]) => `<li><span class="bar-k">${k}</span><span class="bar"><i style="width:${(v / max) * 100}%"></i></span><span class="bar-v">${manwon(v)}<em>${Math.round((v / total) * 100)}%</em></span></li>`).join('')}</ul>
     </div>
-    ${t.mine ? "" : `<p class="max-note">${MAX_NOTE}</p>`}
+    ${t.fromDb ? "" : `<p class="max-note">${MAX_NOTE}</p>`}
   </section>`;
 }
 
@@ -211,7 +235,7 @@ function stayHTML() {
     ${t.stay.length ? '<h3 class="sub-h">작성자가 묵은 곳</h3>' : '<p class="muted">당일치기 일정이라 묵은 숙소가 없어요. 1박으로 늘린다면 아래 숙소를 참고하세요.</p>'}
     <div class="stays">${t.stay.map((s, i) => `
       <div class="stay-card">
-        ${t.mine ? '' : `<img src="${img(t.id + '-stay' + i, 400, 300)}" alt="">`}
+        ${t.fromDb ? '' : `<img src="${img(t.id + '-stay' + i, 400, 300)}" alt="">`}
         <div>${s.area ? `<span class="type stay">${esc(s.area)}</span>` : ''}<h4>${esc(s.name)}</h4>
           <p class="muted">${s.nights}박${s.price ? ` · 1박 ${maxLabel(tv(t, s.price))}` : ''}</p>${s.memo ? `<p>${esc(s.memo)}</p>` : ''}
           <a href="${mapLink(s.name)}" target="_blank" rel="noopener">${ICON.pin} 지도</a></div>
@@ -236,12 +260,11 @@ function tipsHTML() {
 }
 
 function commentsHTML() {
-  const mine = store.get('comments:' + t.id);
-  const all = [...t.comments, ...mine];
+  const all = [...t.comments, ...dbComments];
   return `<section class="d-sec" id="s-comments">
     <h2>댓글 <span class="count">${all.length}</span></h2>
-    <form class="c-form" id="cForm"><input placeholder="댓글 남기기" maxlength="300" required><button class="btn btn-primary">등록</button></form>
-    <ul class="comments">${all.length ? all.map((x) => `<li><span class="avatar sm">${esc(x.name[0])}</span><div><b>${esc(x.name)}</b><small>${x.date}</small><p>${esc(x.text)}</p></div></li>`).join('') : '<li class="muted">아직 댓글이 없어요.</li>'}</ul>
+    <form class="c-form" id="cForm"><input placeholder="${me.user ? '댓글 남기기' : '로그인하고 댓글 남기기'}" maxlength="300" required><button class="btn btn-primary">등록</button></form>
+    <ul class="comments">${all.length ? all.map((x) => `<li><span class="avatar sm">${esc(x.name[0])}</span><div><b>${esc(x.name)}</b><small>${x.date}${x.mine ? ` · <button class="c-del" data-cdel="${x.id}">삭제</button>` : ''}</small><p>${esc(x.text)}</p></div></li>`).join('') : '<li class="muted">아직 댓글이 없어요.</li>'}</ul>
   </section>`;
 }
 
@@ -335,14 +358,25 @@ if ($('#fFrom')) {
 }
 
 /* 좋아요·저장·공유·신고 */
-document.addEventListener('click', (e) => {
+document.addEventListener('click', async (e) => {
   const a = e.target.closest('[data-act]');
   if (a) {
     const k = a.dataset.act;
-    const on = store.toggle(k, t.id);
+    a.disabled = true;
+    const on = await store.toggle(k, t.id);
+    a.disabled = false;
+    if (on === null) return;
+    dbCount[k] = Math.max(0, dbCount[k] + (on ? 1 : -1));
     a.classList.toggle('on', on);
-    $('span', a).textContent = (t[k] + (on ? 1 : 0)).toLocaleString();
+    $('span', a).textContent = countOf(k).toLocaleString();
     toast(k === 'likes' ? (on ? '좋아요' : '좋아요 취소') : (on ? '저장했어요' : '저장을 취소했어요'));
+  }
+  const cdel = e.target.closest('[data-cdel]');
+  if (cdel && confirm('댓글을 삭제할까요?')) {
+    const { error } = await sb.from('comments').delete().eq('id', cdel.dataset.cdel);
+    if (error) return toast('삭제하지 못했어요');
+    dbComments = dbComments.filter((x) => x.id !== cdel.dataset.cdel);
+    $('#s-comments').outerHTML = commentsHTML();
   }
   const lv = e.target.closest('[data-lv]');
   if (lv) {
@@ -353,24 +387,37 @@ document.addEventListener('click', (e) => {
     navigator.clipboard?.writeText(location.href);
     toast('링크 복사됨');
   }
-  if (e.target.closest('[data-report]') && confirm('이 일정을 신고할까요? 관리자가 확인 후 조치해요.')) toast('신고가 접수됐어요');
+  if (e.target.closest('[data-report]')) {
+    if (!me.user) return goLogin();
+    if (!confirm('이 일정을 신고할까요? 관리자가 확인 후 조치해요.')) return;
+    const { error } = await sb.from('reports').insert({ trip_id: t.id });
+    toast(error ? '신고를 접수하지 못했어요' : '신고가 접수됐어요');
+  }
   if (e.target.closest('[data-delete]') && t.mine && confirm('이 일정을 삭제할까요? 되돌릴 수 없어요.')) {
-    myStore.write('mytrips', myStore.trips().filter((x) => x.id !== t.id));
+    const { error } = await sb.from('trips').delete().eq('id', t.id);
+    if (error) return toast('삭제하지 못했어요. 잠시 후 다시 시도해 주세요.');
     location.href = 'my.html?deleted=1';
   }
 });
 
-document.addEventListener('submit', (e) => {
+document.addEventListener('submit', async (e) => {
   if (e.target.id !== 'cForm') return;
   e.preventDefault();
+  if (!me.user) return goLogin();
   const text = $('input', e.target).value.trim();
   if (!text) return;
-  const list = store.get('comments:' + t.id);
-  list.push({ name: '나', text, date: new Date().toISOString().slice(0, 10) });
-  store.set('comments:' + t.id, list);
+  const btn = $('button', e.target);
+  btn.disabled = true;
+  const { data, error } = await sb.from('comments').insert({ trip_id: t.id, body: text }).select('id, created_at').single();
+  btn.disabled = false;
+  if (error) return toast('댓글을 등록하지 못했어요');
+  dbComments.push({ id: data.id, name: me.nickname || '나', text, date: data.created_at.slice(0, 10), mine: true });
   $('#s-comments').outerHTML = commentsHTML();
   toast('댓글을 등록했어요');
 });
+
+loadCounts();
+loadComments();
 
 /* 스크롤 위치에 따라 탭 강조 */
 const tabLinks = $$('.d-tabs a');

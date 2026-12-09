@@ -508,3 +508,20 @@ ol, ul { list-style: none; }
   .ed-stay { grid-template-columns: 1fr 1fr; }
   .ed-cover img, .ed-file { width: 100%; }
 }
+
+/* ── 로그인 ── */
+.auth { display: flex; justify-content: center; padding: 64px 20px 96px; }
+.auth-box { width: 100%; max-width: 400px; border: 1px solid #e5e5e5; border-radius: 6px; padding: 28px; background: #fff; }
+.auth-tabs { display: grid; grid-template-columns: 1fr 1fr; margin-bottom: 20px; border-bottom: 1px solid #e5e5e5; }
+.auth-tabs button { padding: 12px 0; font-size: 15px; font-weight: 600; color: #888; background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; cursor: pointer; }
+.auth-tabs button.on { color: #1f5c4b; border-bottom-color: #1f5c4b; }
+.auth form { display: flex; flex-direction: column; gap: 14px; }
+.auth-msg { min-height: 20px; margin: 0; font-size: 13px; color: #c0392b; line-height: 1.5; }
+.auth-msg.ok { color: #1f5c4b; }
+.auth-submit { width: 100%; padding: 13px 0; font-size: 15px; }
+.c-del { background: none; border: 0; padding: 0; color: #999; font-size: 12px; cursor: pointer; text-decoration: underline; }
+button.hd-link { background: none; border: 0; padding: 0; cursor: pointer; font-family: inherit; }
+.auth .ed-f { margin-bottom: 0; }
+.auth .ed-f[hidden] { display: none; }
+.auth .ed-f input { height: 44px; padding: 0 12px; border: 1px solid #d9d9d9; border-radius: 6px; font: inherit; font-size: 15px; }
+.auth .ed-f input:focus { outline: none; border-color: #1f5c4b; }
