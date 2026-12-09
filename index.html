@@ -13,25 +13,24 @@
       <img src="https://picsum.photos/seed/daybyday-main/1800/700" alt="">
       <div class="r-hero-dim"></div>
       <div class="wrap m-hero-in">
-        <p class="r-hero-en">DAY BY DAY</p>
-        <h1>다녀온 사람들의<br>진짜 여행 루트</h1>
-        <p class="r-hero-sub">일차별로 정리된 여행 일정을 나라·지역별로 찾아보세요</p>
+        <h1>남이 다녀온 일정,<br>하루씩 펼쳐 보기</h1>
+        <p class="r-hero-sub">여행자들이 실제로 다닌 동선을 날짜별로 정리했어요</p>
         <form class="m-search" action="region.html">
-          <input name="q" placeholder="어디로 떠나세요? (예: 오사카, 다낭 가족)">
-          <button class="btn btn-primary">일정 찾기</button>
+          <input name="q" placeholder="도시 이름으로 찾기 (오사카, 제주…)">
+          <button class="btn btn-primary">검색</button>
         </form>
       </div>
     </section>
 
     <div class="wrap">
       <section class="sec">
-        <div class="sec-hd"><div><h2>어디로 떠나볼까요?</h2><p>도시를 누르면 테마별 일정을 볼 수 있어요</p></div></div>
+        <div class="sec-hd"><div><h2>지역별 일정</h2></div></div>
         <div class="tabs" id="destTabs"></div>
         <div class="dest" id="dest"></div>
       </section>
 
       <section class="sec">
-        <div class="sec-hd"><div><h2>테마로 찾기</h2></div></div>
+        <div class="sec-hd"><div><h2>테마별 일정</h2></div></div>
         <div class="theme-circles" id="themes"></div>
       </section>
 
@@ -51,7 +50,7 @@
         : countriesOf(contId).map((c) => ({ href: countryURL(c.id), seed: c.cover, small: c.en, name: c.name, n: countTrips(c.id) }));
       $('#dest').innerHTML = cards.map((x) => `<a class="dest-card" href="${x.href}">
         <img src="${img(x.seed, 500, 650)}" alt=""><span class="r-hero-dim"></span>
-        <span class="dest-txt"><small>${x.small}</small><b>${x.name}</b><em>${x.n ? `일정 ${x.n}개` : '첫 일정을 기다려요'}</em></span></a>`).join('')
+        <span class="dest-txt"><small>${x.small}</small><b>${x.name}</b><em>${x.n ? `일정 ${x.n}개` : '아직 없음'}</em></span></a>`).join('')
         + `<a class="dest-more" href="${contURL(contId)}">${CONTINENTS.find((c) => c.id === contId).name}<br>전체 보기 ›</a>`;
     }
     $('#destTabs').innerHTML = CONTINENTS.map((c) => `<button class="tab" data-cont="${c.id}">${c.name}</button>`).join('');
@@ -62,16 +61,16 @@
       const first = TRIPS.filter(col.test).sort((a, b) => b.likes - a.likes)[0];
       return `<a class="circle" href="region.html?col=${col.key}">
         <span class="circle-img"><img src="${img(first.id + '-c', 300, 300)}" alt=""><span class="circle-dim"></span>
-        <span class="circle-txt"><em>${col.icon}</em>${col.title}</span></span>
+        <span class="circle-txt">${col.title}</span></span>
         <span class="circle-cnt">${TRIPS.filter(col.test).length}개 일정</span></a>`;
     }).join('');
 
-    const best = [...TRIPS].sort((a, b) => b.likes - a.likes);
+    const best = [...TRIPS].sort((a, b) => b.saves - a.saves);
     const recent = [...TRIPS].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     $('#sections').innerHTML = `
-      <section class="sec"><div class="sec-hd"><div><h2><span class="sec-icon">🏆</span>이번 주 인기 일정</h2><p>좋아요를 가장 많이 받은 루트</p></div><a class="more" href="region.html?sort=popular&col=">전체 보기 ›</a></div>
+      <section class="sec"><div class="sec-hd"><div><h2>많이 저장한 일정</h2></div><a class="more" href="region.html?sort=popular&col=">전체 보기 ›</a></div>
         <div class="grid">${best.slice(0, 8).map((t, i) => cardHTML(t, { rank: i + 1 })).join('')}</div></section>
-      <section class="sec"><div class="sec-hd"><div><h2><span class="sec-icon">🆕</span>새로 올라온 일정</h2><p>따끈따끈한 최신 여행 루트</p></div></div>
+      <section class="sec"><div class="sec-hd"><div><h2>최근 올라온 일정</h2></div></div>
         <div class="grid">${recent.slice(0, 4).map((t) => cardHTML(t)).join('')}</div></section>`;
     bindCardSave();
   </script>

@@ -38,11 +38,11 @@ const REGIONS = [
   { id: 'busan', country: 'korea', name: '부산', en: 'BUSAN', airport: null, train: '부산역', intro: '바다 보며 국밥 한 그릇, KTX 타고 훌쩍 떠나는 도시' },
   { id: 'gangneung', country: 'korea', name: '강릉', en: 'GANGNEUNG', airport: null, train: '강릉역', intro: 'KTX로 2시간, 바다와 커피의 도시' },
   { id: 'gyeongju', country: 'korea', name: '경주', en: 'GYEONGJU', airport: null, train: '신경주역', intro: '천년 고도의 밤 산책, 황리단길 골목 투어' },
-  { id: 'osaka', country: 'japan', name: '오사카', en: 'OSAKA', airport: 'KIX', intro: '먹다 망한다는 도시, 교토·나라·고베까지 하루면 닿는 간사이의 중심' },
-  { id: 'tokyo', country: 'japan', name: '도쿄', en: 'TOKYO', airport: 'NRT', intro: '골목마다 새로운 가게, 끝없이 걸어도 질리지 않는 도시' },
+  { id: 'osaka', country: 'japan', name: '오사카', en: 'OSAKA', airport: 'KIX', intro: '교토·나라·고베까지 당일치기로 다녀올 수 있는 간사이 여행의 거점' },
+  { id: 'tokyo', country: 'japan', name: '도쿄', en: 'TOKYO', airport: 'NRT', intro: '동네마다 분위기가 달라서 걸어 다니는 재미가 있는 도시' },
   { id: 'fukuoka', country: 'japan', name: '후쿠오카', en: 'FUKUOKA', airport: 'FUK', intro: '비행기로 1시간, 주말에 가볍게 다녀오는 온천과 라멘의 도시' },
   { id: 'danang', country: 'vietnam', name: '다낭', en: 'DA NANG', airport: 'DAD', intro: '바다와 리조트, 호이안 야경까지 가족 여행 1순위' },
-  { id: 'bangkok', country: 'thailand', name: '방콕', en: 'BANGKOK', airport: 'BKK', intro: '야시장, 사원, 루프톱 바가 공존하는 가성비 끝판왕' },
+  { id: 'bangkok', country: 'thailand', name: '방콕', en: 'BANGKOK', airport: 'BKK', intro: '야시장, 사원, 루프톱 바. 물가가 저렴해 오래 머물기 좋은 도시' },
 ];
 
 const TRIPS = [
@@ -154,7 +154,7 @@ const TRIPS = [
 
   /* ───────── 오사카 ───────── */
   {
-    id: 'osaka-food', region: 'osaka', title: '오사카 3박 4일 먹방 루트', summary: '먹는 데 진심인 사람을 위한 하루 다섯 끼 루트',
+    id: 'osaka-food', region: 'osaka', title: '오사카 3박 4일 먹방 루트', summary: '하루 다섯 끼, 미나미와 우메다 위주로 걸어 다닌 일정',
     nights: 3, days: 4, month: '2026-10', themes: ['맛집', '쇼핑'], companion: '친구', budget: '보통',
     author: { name: '먹부림여행자', trips: 12 }, likes: 1284, saves: 532, createdAt: '2026-11-02',
     cost: { 항공: 320000, 숙소: 330000, 식비: 290000, 교통: 50000, '입장·체험': 40000, 쇼핑: 200000 },

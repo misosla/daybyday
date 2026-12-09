@@ -43,14 +43,14 @@ function headHTML() {
     <p class="card-loc">${c.name} · ${r.name}</p>
     <h1>${esc(t.title)}</h1>
     <p class="d-sum">${esc(t.summary)}</p>
-    <div class="tags">${t.themes.map((x) => `<span class="tag">#${x}</span>`).join('')}<span class="tag">#${t.companion}</span><span class="tag">#${t.budget}</span></div>
+    <div class="tags">${t.themes.map((x) => `<span class="tag">${x}</span>`).join('')}<span class="tag">${t.companion}</span><span class="tag">${t.budget}</span></div>
     <div class="d-author">
       <span class="avatar">${esc(t.author.name[0])}</span>
       <div><b>${esc(t.author.name)}</b><small>공유한 일정 ${t.author.trips}개 · ${t.createdAt.replaceAll('-', '.')} 작성</small></div>
       <div class="d-actions">
-        <button class="act ${liked ? 'on' : ''}" data-act="likes">♥ <span>${(t.likes + (liked ? 1 : 0)).toLocaleString()}</span></button>
-        <button class="act ${saved ? 'on' : ''}" data-act="saves">★ <span>${(t.saves + (saved ? 1 : 0)).toLocaleString()}</span></button>
-        <button class="act" data-share>공유</button>
+        <button class="act ${liked ? 'on' : ''}" data-act="likes">${ICON.heart} <span>${(t.likes + (liked ? 1 : 0)).toLocaleString()}</span></button>
+        <button class="act ${saved ? 'on' : ''}" data-act="saves">${ICON.bookmark} <span>${(t.saves + (saved ? 1 : 0)).toLocaleString()}</span></button>
+        <button class="act" data-share>${ICON.share} 공유</button>
         <button class="act act-ghost" data-report>신고</button>
       </div>
     </div>
@@ -106,15 +106,15 @@ function placeHTML(x, key) {
   const photo = x.type !== '이동';
   return `<li class="tl-item">
     <span class="tl-time">${x.time}</span>
-    <span class="tl-dot ${m.cls}">${m.icon}</span>
+    <span class="tl-dot ${m.cls}">${Number(key.split('-')[1]) + 1}</span>
     <div class="tl-card">
       <div class="tl-main">
         <span class="type ${m.cls}">${x.type}</span>
         <h4>${esc(x.name)}</h4>
-        ${x.memo ? `<p class="tl-memo">💡 ${esc(x.memo)}</p>` : ''}
+        ${x.memo ? `<p class="tl-memo">${esc(x.memo)}</p>` : ''}
         <div class="tl-meta">
-          ${x.cost ? `<span class="max">💰 ${maxLabel(maxOf(x.cost))}</span>` : ''}
-          <a href="${mapLink(x.name)}" target="_blank" rel="noopener">📍 구글 지도에서 보기</a>
+          ${x.cost ? `<span class="max">${maxLabel(maxOf(x.cost))}</span>` : ''}
+          <a href="${mapLink(x.name)}" target="_blank" rel="noopener">${ICON.pin} 지도</a>
         </div>
       </div>
       ${photo ? `<img class="tl-photo" src="${img(t.id + '-' + key, 300, 300)}" alt="" loading="lazy">` : ''}
@@ -127,12 +127,12 @@ function costHTML() {
   const entries = Object.entries(t.cost).map(([k, v]) => [k, maxOf(v)]).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
   const max = entries[0][1];
   return `<section class="d-sec" id="s-cost">
-    <h2>최대 예상 경비 <small>1인 기준 · 참고용</small></h2>
+    <h2>경비 <small>1인, 대략적인 최대치</small></h2>
     <div class="cost-box">
-      <div class="cost-total"><small>이 정도면 충분해요</small><b>${maxLabel(total)}</b><p>항공 제외 하루 최대 ${manwon(Math.ceil((total - maxOf(t.cost.항공 || 0)) / t.days / 10000) * 10000)}</p></div>
+      <div class="cost-total"><small>1인 최대</small><b>${maxLabel(total)}</b><p>항공 제외 하루 최대 ${manwon(Math.ceil((total - maxOf(t.cost.항공 || 0)) / t.days / 10000) * 10000)}</p></div>
       <ul class="bars">${entries.map(([k, v]) => `<li><span class="bar-k">${k}</span><span class="bar"><i style="width:${(v / max) * 100}%"></i></span><span class="bar-v">${manwon(v)}<em>${Math.round((v / total) * 100)}%</em></span></li>`).join('')}</ul>
     </div>
-    <p class="max-note">ⓘ ${MAX_NOTE}</p>
+    <p class="max-note">${MAX_NOTE}</p>
   </section>`;
 }
 
@@ -148,10 +148,10 @@ function nearEatsHTML(d, i) {
   list.forEach(({ e }) => usedEats.add(e.name));
   if (!list.length) return '';
   return `<div class="eats">
-    <h4 class="eats-hd">🍽️ DAY ${i + 1} 동선 근처 추천 맛집 <small>루트에서 가까운 곳이에요</small></h4>
+    <h4 class="eats-hd">이 근처에서 먹을 만한 곳</h4>
     <div class="eats-list">${list.map(({ e, hit }) => `
       <div class="eat">
-        <div class="eat-top"><span class="type food">${e.meal}</span><span class="eat-near">📍 ${esc(hit)} 근처</span></div>
+        <div class="eat-top"><span class="type food">${e.meal}</span><span class="eat-near">${esc(hit)} 근처</span></div>
         <h5>${esc(e.name)}</h5>
         <p class="eat-food">${esc(e.food)}</p>
         <p class="eat-why">${esc(e.why)}</p>
@@ -177,7 +177,7 @@ function recoStayHTML(level = '') {
   return list.length ? list.slice(0, 6).map(({ h, near }, i) => `
     <div class="reco">
       <div class="reco-img"><img src="${img('hotel-' + h.name, 500, 340)}" alt="" loading="lazy">
-        ${near ? '<span class="reco-badge">일정 동선 근처</span>' : ''}${h.level === t.budget ? '<span class="reco-badge alt">같은 예산</span>' : ''}</div>
+        ${near ? '<span class="reco-badge">동선 근처</span>' : ''}${h.level === t.budget ? '<span class="reco-badge alt">같은 예산</span>' : ''}</div>
       <div class="reco-body">
         <p class="reco-meta"><span class="type stay">${esc(h.type)}</span> ${esc(h.area)} · ${h.level}</p>
         <h4>${esc(h.name)}</h4>
@@ -195,28 +195,28 @@ function stayHTML() {
   const levels = BUDGETS.filter((b) => recoStays().some((x) => x.h.level === b));
   return `<section class="d-sec" id="s-stay">
     <h2>숙소 정보</h2>
-    ${t.stay.length ? '<h3 class="sub-h">작성자가 묵은 숙소</h3>' : '<p class="muted">당일치기 일정이라 묵은 숙소가 없어요. 1박으로 늘린다면 아래 숙소를 참고하세요.</p>'}
+    ${t.stay.length ? '<h3 class="sub-h">작성자가 묵은 곳</h3>' : '<p class="muted">당일치기 일정이라 묵은 숙소가 없어요. 1박으로 늘린다면 아래 숙소를 참고하세요.</p>'}
     <div class="stays">${t.stay.map((s, i) => `
       <div class="stay-card">
         <img src="${img(t.id + '-stay' + i, 400, 300)}" alt="">
         <div><span class="type stay">${esc(s.area)}</span><h4>${esc(s.name)}</h4>
           <p class="muted">${s.nights}박 · 1박 ${maxLabel(maxOf(s.price))}</p>${s.memo ? `<p>${esc(s.memo)}</p>` : ''}
-          <a href="${mapLink(s.name)}" target="_blank" rel="noopener">📍 구글 지도에서 보기</a></div>
+          <a href="${mapLink(s.name)}" target="_blank" rel="noopener">${ICON.pin} 지도</a></div>
       </div>`).join('')}</div>
     ${recoStays().length ? `
-    <h3 class="sub-h">이 일정에 추천하는 숙소 <small>동선 근처와 같은 예산대를 먼저 보여줘요</small></h3>
+    <h3 class="sub-h">근처 다른 숙소</h3>
     <div class="f-chips reco-tabs">
       <button class="chip on" data-lv="">전체</button>
       ${levels.map((b) => `<button class="chip" data-lv="${b}">${b}</button>`).join('')}
     </div>
     <div class="recos" id="recos">${recoStayHTML()}</div>
-    <p class="max-note">ⓘ 추천 숙소는 예시예요. 금액은 대략적인 최대 금액이며, 예약 전 위치·가격을 꼭 확인하세요.</p>` : ''}
+    <p class="max-note">금액은 대략적인 최대치예요. 예약 전에 가격과 위치를 확인하세요.</p>` : ''}
   </section>`;
 }
 
 function tipsHTML() {
   return `<section class="d-sec" id="s-tips">
-    <h2>꿀팁 & 후기</h2>
+    <h2>팁과 후기</h2>
     <ul class="tips">${t.tips.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
     ${t.review ? `<blockquote class="review">“${esc(t.review)}”<cite>— ${esc(t.author.name)}</cite></blockquote>` : ''}
   </section>`;
@@ -227,8 +227,8 @@ function commentsHTML() {
   const all = [...t.comments, ...mine];
   return `<section class="d-sec" id="s-comments">
     <h2>댓글 <span class="count">${all.length}</span></h2>
-    <form class="c-form" id="cForm"><input placeholder="이 일정에 대해 궁금한 점이나 후기를 남겨주세요" maxlength="300" required><button class="btn btn-primary">등록</button></form>
-    <ul class="comments">${all.length ? all.map((x) => `<li><span class="avatar sm">${esc(x.name[0])}</span><div><b>${esc(x.name)}</b><small>${x.date}</small><p>${esc(x.text)}</p></div></li>`).join('') : '<li class="muted">첫 댓글을 남겨보세요.</li>'}</ul>
+    <form class="c-form" id="cForm"><input placeholder="댓글 남기기" maxlength="300" required><button class="btn btn-primary">등록</button></form>
+    <ul class="comments">${all.length ? all.map((x) => `<li><span class="avatar sm">${esc(x.name[0])}</span><div><b>${esc(x.name)}</b><small>${x.date}</small><p>${esc(x.text)}</p></div></li>`).join('') : '<li class="muted">아직 댓글이 없어요.</li>'}</ul>
   </section>`;
 }
 
@@ -239,7 +239,7 @@ const backWord = domestic ? '돌아오는 날' : '귀국일';
 function transportBoxHTML() {
   if (!r.airport) {
     return `<div class="box">
-      <h3>🚄 기차 예매</h3>
+      <h3>기차 예매</h3>
       <p class="muted sm">${esc(r.train)}까지 KTX·SRT로 이동하는 일정이에요</p>
       <div class="f-btns">
         <a class="btn btn-primary" href="https://www.letskorail.com" target="_blank" rel="noopener">코레일 (KTX)</a>
@@ -251,7 +251,7 @@ function transportBoxHTML() {
   const d = new Date(); d.setDate(d.getDate() + 30);
   const froms = AIRPORTS.filter((a) => a.code !== r.airport && !(domestic && a.code === 'ICN'));
   return `<div class="box">
-      <h3>✈️ 항공권 검색</h3>
+      <h3>항공권 검색</h3>
       <p class="muted sm">${r.name}(${r.airport}) 왕복 · ${durationLabel(t)} 기준</p>
       <label>출발 공항<select id="fFrom">${froms.map((a) => `<option value="${a.code}">${a.name} (${a.code})</option>`).join('')}</select></label>
       <label>출발일<input type="date" id="fDate" value="${d.toISOString().slice(0, 10)}"></label>
@@ -270,7 +270,6 @@ function asideHTML() {
       <p class="muted">1인 최대 예상 경비</p>
       <p class="aside-price">${manwon(total)}</p>
       <p class="muted sm">${durationLabel(t)} · ${t.companion} · ${monthLabel(t)} 여행 기준</p>
-      <p class="max-note">ⓘ 대략적인 최대 금액이에요. 실제와 다를 수 있어요.</p>
     </div>
     ${transportBoxHTML()}
   </div></aside>`;
@@ -292,7 +291,7 @@ $('#detail').innerHTML = `
       ${headHTML()}
       <nav class="d-tabs">
         <a href="#s-summary">일정 요약</a><a href="#s-days">일차별 일정</a><a href="#s-cost">경비</a>
-        <a href="#s-stay">숙소</a><a href="#s-tips">꿀팁·후기</a><a href="#s-comments">댓글</a>
+        <a href="#s-stay">숙소</a><a href="#s-tips">팁·후기</a><a href="#s-comments">댓글</a>
       </nav>
       ${summaryHTML()}${daysHTML()}${costHTML()}${stayHTML()}${tipsHTML()}${commentsHTML()}
     </div>
@@ -326,7 +325,7 @@ document.addEventListener('click', (e) => {
     const on = store.toggle(k, t.id);
     a.classList.toggle('on', on);
     $('span', a).textContent = (t[k] + (on ? 1 : 0)).toLocaleString();
-    toast(k === 'likes' ? (on ? '좋아요를 눌렀어요' : '좋아요를 취소했어요') : (on ? '저장한 일정에 추가했어요' : '저장을 취소했어요'));
+    toast(k === 'likes' ? (on ? '좋아요' : '좋아요 취소') : (on ? '저장했어요' : '저장을 취소했어요'));
   }
   const lv = e.target.closest('[data-lv]');
   if (lv) {
@@ -335,7 +334,7 @@ document.addEventListener('click', (e) => {
   }
   if (e.target.closest('[data-share]')) {
     navigator.clipboard?.writeText(location.href);
-    toast('링크를 복사했어요');
+    toast('링크 복사됨');
   }
   if (e.target.closest('[data-report]') && confirm('이 일정을 신고할까요? 관리자가 확인 후 조치해요.')) toast('신고가 접수됐어요');
 });

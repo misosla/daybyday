@@ -74,9 +74,9 @@ function renderHero() {
   const count = scoped().length;
   let title, sub, en, seed;
   if (r) { title = r.name; en = r.en; sub = r.intro; seed = r.id + '-hero'; }
-  else if (c) { title = c.name; en = c.en; sub = `${c.name}의 모든 지역 일정을 모아봤어요`; seed = c.cover; }
-  else if (ct) { title = ct.name; en = ct.en; sub = `${ct.name} 여행자들의 일정을 나라별로 찾아보세요`; seed = ct.id + '-continent'; }
-  else { title = state.q ? `'${state.q}' 검색 결과` : '전체 일정'; en = state.q ? 'SEARCH' : 'ALL TRIPS'; sub = '실제 여행자들이 다녀온 루트'; seed = 'search-hero'; }
+  else if (c) { title = c.name; en = c.en; sub = `${c.name} 도시별 일정`; seed = c.cover; }
+  else if (ct) { title = ct.name; en = ct.en; sub = `${ct.name} 나라별 일정`; seed = ct.id + '-continent'; }
+  else { title = state.q ? `'${state.q}' 검색 결과` : '전체 일정'; en = state.q ? 'SEARCH' : 'ALL TRIPS'; sub = ''; seed = 'search-hero'; }
   document.title = `${title} 여행 일정 | 데이바이데이`;
   const crumb = ['<a href="index.html">홈</a>'];
   if (ct) crumb.push(`<a href="${contURL(ct.id)}">${ct.name}</a>`);
@@ -87,10 +87,9 @@ function renderHero() {
     <div class="r-hero-dim"></div>
     <div class="wrap r-hero-in">
       <p class="crumb">${crumb.join(' › ')}</p>
-      <p class="r-hero-en">${en}</p>
       <h1>${esc(title)}</h1>
-      <p class="r-hero-sub">${esc(sub)}</p>
-      <p class="r-hero-count">여행자 일정 <b>${count}</b>개</p>
+      ${sub ? `<p class="r-hero-sub">${esc(sub)}</p>` : ''}
+      <p class="r-hero-count">일정 ${count}개</p>
     </div>`;
 
   if (!ct) { $('.r-tabs-bar').style.display = 'none'; return; }
@@ -118,7 +117,7 @@ function renderCircles() {
     const first = base.filter(col.test).sort((a, b) => b.likes - a.likes)[0];
     return `<button class="circle ${state.col === col.key ? 'on' : ''}" data-col="${col.key}">
       <span class="circle-img"><img src="${img(first.id + '-c', 300, 300)}" alt=""><span class="circle-dim"></span>
-        <span class="circle-txt"><em>${col.icon}</em>${col.title}</span></span>
+        <span class="circle-txt">${col.title}</span></span>
       <span class="circle-cnt">${base.filter(col.test).length}개 일정</span>
     </button>`;
   }).join('');
@@ -142,10 +141,10 @@ function renderFilter() {
 }
 
 /* ── 본문 ── */
-function sectionHTML({ id, icon, title, desc, list, col, rank }) {
+function sectionHTML({ id, title, desc, list, col, rank }) {
   return `<section class="sec" id="${id}">
     <div class="sec-hd">
-      <div><h2>${icon ? `<span class="sec-icon">${icon}</span>` : ''}${title}</h2>${desc ? `<p>${desc}</p>` : ''}</div>
+      <div><h2>${title}</h2>${desc ? `<p>${desc}</p>` : ''}</div>
       ${col ? `<button class="more" data-col="${col}">전체 ${list.length}개 보기 ›</button>` : ''}
     </div>
     <div class="grid">${list.slice(0, 4).map((t, i) => cardHTML(t, { rank: rank ? i + 1 : 0 })).join('')}</div>
@@ -156,20 +155,20 @@ function renderCurated() {
   const base = scoped();
   if (!base.length) return firstTripHTML();
   const where = state.region ? region(state.region).name : state.country ? country(state.country).name : state.continent ? CONTINENTS.find((x) => x.id === state.continent).name : '';
-  let html = sectionHTML({ id: 'best', icon: '🏆', title: `이번 주 ${where} 인기 일정`, desc: '좋아요를 가장 많이 받은 루트', list: [...base].sort((a, b) => b.likes - a.likes), rank: true });
+  let html = sectionHTML({ id: 'best', title: `${where ? where + ' ' : ''}많이 저장한 일정`, list: [...base].sort((a, b) => b.saves - a.saves), rank: true });
 
   const cols = COLLECTIONS.filter((col) => base.some(col.test));
   cols.forEach((col, i) => {
-    html += sectionHTML({ id: 'col-' + col.key, icon: col.icon, title: col.title, desc: col.desc, list: base.filter(col.test).sort((a, b) => b.likes - a.likes), col: col.key });
+    html += sectionHTML({ id: 'col-' + col.key, title: col.title, desc: col.desc, list: base.filter(col.test).sort((a, b) => b.likes - a.likes), col: col.key });
     if (i === 2) html += `
       <section class="banner">
-        <div><p class="banner-eyebrow">다녀온 여행이 있나요?</p><h3>당신의 일정이 누군가의 여행이 돼요</h3><p>일차별 루트와 꿀팁을 공유해 주세요</p></div>
-        <a href="#" class="btn btn-white" data-todo>내 일정 등록하기</a>
+        <div><h3>다녀온 여행이 있다면 일정을 올려 주세요</h3><p>날짜별 동선과 메모만 있으면 돼요.</p></div>
+        <a href="#" class="btn btn-white" data-todo>일정 올리기</a>
       </section>`;
   });
 
   html += `<section class="sec" id="byDuration">
-    <div class="sec-hd"><div><h2><span class="sec-icon">🗓️</span>기간별로 보기</h2><p>여행 일수에 맞는 일정을 골라보세요</p></div></div>
+    <div class="sec-hd"><div><h2>기간별로 보기</h2></div></div>
     <div class="tabs" id="durTabs">${DURATIONS.filter((d) => base.some((t) => durationBucket(t) === d)).map((d, i) => `<button class="tab ${i === 0 ? 'on' : ''}" data-dur="${d}">${d}</button>`).join('')}</div>
     <div class="grid" id="durGrid"></div>
   </section>`;
@@ -183,17 +182,17 @@ function renderDurGrid(d) {
 /* 아직 일정이 없는 나라/지역: 첫 일정 등록 안내 */
 function firstTripHTML() {
   const name = state.region ? region(state.region).name : state.country ? country(state.country).name : state.q ? `'${esc(state.q)}'` : '이 지역';
-  return `<div class="empty"><p class="empty-ico">🗺️</p><p><b>${name}</b> 일정이 아직 없어요.</p><p class="muted">다녀온 여행이 있다면 첫 번째 일정을 공유해 주세요!</p><a href="#" class="btn btn-primary" data-todo>내 일정 등록하기</a></div>`;
+  return `<div class="empty"><p><b>${name}</b> 일정은 아직 없어요.</p><p class="muted">다녀온 적이 있다면 첫 일정을 올려 주세요.</p><a href="#" class="btn btn-primary" data-todo>일정 올리기</a></div>`;
 }
 
 function emptyHTML() {
-  return `<div class="empty"><p class="empty-ico">🧳</p><p>조건에 맞는 일정이 아직 없어요.</p><button class="btn btn-line" data-reset>필터 초기화</button></div>`;
+  return `<div class="empty"><p>조건에 맞는 일정이 없어요.</p><button class="btn btn-line" data-reset>필터 초기화</button></div>`;
 }
 
 function renderResults() {
   const list = filtered();
   const col = COLLECTIONS.find((c) => c.key === state.col);
-  const active = [col && `${col.icon} ${col.title}`, state.duration, ...state.themes, state.companion, state.season, state.budget].filter(Boolean);
+  const active = [col && col.title, state.duration, ...state.themes, state.companion, state.season, state.budget].filter(Boolean);
   return `<section class="sec">
     <div class="result-hd">
       <div>

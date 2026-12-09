@@ -8,25 +8,36 @@ const SEASONS = ['봄', '여름', '가을', '겨울'];
 
 /* 지역 페이지의 테마 컬렉션 (기획서 카테고리 조합으로 만든 큐레이션) */
 const COLLECTIONS = [
-  { key: 'food', title: '미식여행', icon: '🍜', desc: '먹으러 떠나는 여행, 맛집 위주 루트', test: (t) => t.themes.includes('맛집') },
-  { key: 'budget', title: '초특가 여행', icon: '💸', desc: '저예산으로 알차게 다녀온 가성비 루트', test: (t) => t.budget === '저예산' },
-  { key: 'premium', title: '고품격 여행', icon: '✨', desc: '좋은 숙소와 미식, 여유 있게 즐긴 루트', test: (t) => t.budget === '여유' },
-  { key: 'healing', title: '힐링 여행', icon: '♨️', desc: '온천, 자연, 쉬어 가는 일정', test: (t) => t.themes.includes('자연·힐링') },
-  { key: 'activity', title: '액티비티', icon: '🎢', desc: '테마파크, 체험 위주 신나는 일정', test: (t) => t.themes.includes('액티비티') },
-  { key: 'culture', title: '문화·역사', icon: '⛩️', desc: '사원, 성, 옛 거리를 걷는 일정', test: (t) => t.themes.includes('문화·역사') },
-  { key: 'kids', title: '아이와 함께', icon: '🧸', desc: '아이 컨디션에 맞춘 여유로운 동선', test: (t) => t.companion === '아이와 함께' || t.companion === '가족' },
-  { key: 'couple', title: '커플 여행', icon: '💑', desc: '기념일, 허니문 추천 일정', test: (t) => t.companion === '커플' },
-  { key: 'solo', title: '나 혼자 여행', icon: '🎒', desc: '혼자라서 더 자유로운 루트', test: (t) => t.companion === '혼자' },
+  { key: 'food', title: '미식여행', desc: '맛집 위주로 짠 일정', test: (t) => t.themes.includes('맛집') },
+  { key: 'budget', title: '초특가 여행', desc: '경비를 아껴서 다녀온 일정', test: (t) => t.budget === '저예산' },
+  { key: 'premium', title: '고품격 여행', desc: '숙소와 식사에 힘을 준 일정', test: (t) => t.budget === '여유' },
+  { key: 'healing', title: '힐링 여행', desc: '온천, 바다, 숲 위주로 쉬어 가는 일정', test: (t) => t.themes.includes('자연·힐링') },
+  { key: 'activity', title: '액티비티', desc: '테마파크, 체험 위주 일정', test: (t) => t.themes.includes('액티비티') },
+  { key: 'culture', title: '문화·역사', desc: '사원, 성, 옛 거리 위주 일정', test: (t) => t.themes.includes('문화·역사') },
+  { key: 'kids', title: '가족 여행', desc: '부모님, 아이와 함께 다녀온 일정', test: (t) => t.companion === '아이와 함께' || t.companion === '가족' },
+  { key: 'couple', title: '커플 여행', desc: '기념일, 허니문 일정', test: (t) => t.companion === '커플' },
+  { key: 'solo', title: '혼자 여행', desc: '혼자 다녀온 일정', test: (t) => t.companion === '혼자' },
 ];
 
 const TYPE_META = {
-  맛집: { icon: '🍽️', cls: 'food' },
-  관광: { icon: '📸', cls: 'sight' },
-  숙소: { icon: '🏨', cls: 'stay' },
-  이동: { icon: '✈️', cls: 'move' },
-  쇼핑: { icon: '🛍️', cls: 'shop' },
-  체험: { icon: '🎟️', cls: 'act' },
-  액티비티: { icon: '🎢', cls: 'act' },
+  맛집: { cls: 'food' },
+  관광: { cls: 'sight' },
+  숙소: { cls: 'stay' },
+  이동: { cls: 'move' },
+  쇼핑: { cls: 'shop' },
+  체험: { cls: 'act' },
+  액티비티: { cls: 'act' },
+};
+
+/* 선 아이콘 (이모지 대신) */
+const svg = (d, s = 18) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const ICON = {
+  search: svg('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>'),
+  close: svg('<path d="M18 6 6 18M6 6l12 12"/>', 22),
+  heart: svg('<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/>', 16),
+  bookmark: svg('<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>', 16),
+  pin: svg('<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>', 14),
+  share: svg('<path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M16 6l-4-4-4 4M12 2v13"/>', 16),
 };
 
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -78,16 +89,16 @@ function cardHTML(t, opts = {}) {
       <img src="${img(t.id, 600, 450)}" alt="" loading="lazy">
       <span class="card-badge">${durationLabel(t)}</span>
       ${opts.rank ? `<span class="card-rank">${opts.rank}</span>` : ''}
-      <button class="card-save ${saved ? 'on' : ''}" data-save="${t.id}" aria-label="저장">${saved ? '★' : '☆'}</button>
+      <button class="card-save ${saved ? 'on' : ''}" data-save="${t.id}" aria-label="저장">${ICON.bookmark}</button>
     </div>
     <div class="card-body">
       <p class="card-loc">${c.name} · ${r.name}</p>
       <h3 class="card-title">${esc(t.title)}</h3>
       <p class="card-sum">${esc(t.summary)}</p>
-      <div class="tags">${t.themes.map((x) => `<span class="tag">#${x}</span>`).join('')}<span class="tag">#${t.companion}</span></div>
+      <div class="tags">${t.themes.map((x) => `<span class="tag">${x}</span>`).join('')}<span class="tag">${t.companion}</span></div>
       <div class="card-foot">
         <span class="card-cost">1인 최대 <b>${manwon(totalCost(t))}</b></span>
-        <span class="card-meta">♥ ${t.likes.toLocaleString()} · ${monthNum(t)}월 여행</span>
+        <span class="card-meta">${t.month.replace('-', '.')} · 저장 ${t.saves.toLocaleString()}</span>
       </div>
     </div>
   </a>`;
@@ -100,8 +111,7 @@ function bindCardSave(root = document) {
     e.preventDefault();
     const on = store.toggle('saves', b.dataset.save);
     b.classList.toggle('on', on);
-    b.textContent = on ? '★' : '☆';
-    toast(on ? '저장한 일정에 추가했어요' : '저장을 취소했어요');
+    toast(on ? '저장했어요' : '저장을 취소했어요');
   });
 }
 
@@ -145,14 +155,14 @@ function renderHeader() {
   document.body.insertAdjacentHTML('afterbegin', `
   <header class="hd">
     <div class="wrap hd-top">
-      <a class="logo" href="index.html"><span class="logo-mark">D</span>데이바이데이</a>
+      <a class="logo" href="index.html">데이바이데이</a>
       <form class="hd-search" action="region.html">
-        <input name="q" placeholder="도시, 일정 검색 (예: 오사카 먹방)" value="${esc(param('q') || '')}">
-        <button aria-label="검색">🔍</button>
+        <input name="q" placeholder="도시나 일정 검색" value="${esc(param('q') || '')}">
+        <button aria-label="검색">${ICON.search}</button>
       </form>
       <div class="hd-right">
         <a href="#" class="hd-link" data-todo>로그인</a>
-        <a href="#" class="btn btn-primary btn-sm" data-todo>+ 일정 등록</a>
+        <a href="#" class="btn btn-primary btn-sm" data-todo>일정 올리기</a>
       </div>
     </div>
     <div class="hd-nav">
@@ -167,7 +177,7 @@ function renderHeader() {
       <div class="mega" id="mega">
         <div class="wrap mega-in">
           ${CONTINENTS.map(megaColHTML).join('')}${themeCol}
-          <button class="mega-close" id="megaClose" aria-label="닫기">✕</button>
+          <button class="mega-close" id="megaClose" aria-label="닫기">${ICON.close}</button>
         </div>
       </div>
     </div>
@@ -182,12 +192,12 @@ function renderHeader() {
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') toggleMega(false); });
   document.body.insertAdjacentHTML('beforeend', `
   <footer class="ft"><div class="wrap">
-    <a class="logo" href="index.html"><span class="logo-mark">D</span>데이바이데이</a>
-    <p>실제 여행자들이 다녀온 일자별 여행 루트를 모아 보는 곳</p>
-    <p class="ft-note">프로토타입 · 사진은 임시 이미지이며 실제 장소와 다를 수 있어요.</p>
+    <a class="logo" href="index.html">데이바이데이</a>
+    <p>여행자들이 직접 다녀온 일정을 날짜별로 모아 둔 곳</p>
+    <p class="ft-note">사진은 임시 이미지예요.</p>
   </div></footer>`);
   document.addEventListener('click', (e) => {
-    if (e.target.closest('[data-todo]')) { e.preventDefault(); toast('회원 기능은 다음 단계에서 만들어요'); }
+    if (e.target.closest('[data-todo]')) { e.preventDefault(); toast('준비 중이에요'); }
   });
 }
 renderHeader();
