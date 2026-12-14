@@ -80,6 +80,8 @@ const me = { user: null, nickname: '', likes: new Set(), saves: new Set(), admin
 /* DB 행 → 화면에서 쓰는 일정 객체 */
 function rowToTrip(row, tripCounts) {
   const d = row.data || {};
+  /* 회원이 직접 추가한 나라·지역도 메뉴와 목록에 나오게 */
+  if (d.customCountry && !country(d.customCountry.id)) COUNTRIES.push(d.customCountry);
   if (d.customRegion && !region(d.customRegion.id)) REGIONS.push(d.customRegion);
   return {
     ...d, id: row.id, region: row.region, title: row.title,
@@ -124,7 +126,11 @@ async function loadRemote() {
 }
 
 /* 페이지 스크립트는 데이터가 준비된 뒤에 실행: <script>boot('js/xxx.js')</script> */
-const ready = loadRemote().catch((e) => console.warn(e)).then(() => renderAuthArea());
+/* DB 일정을 불러온 뒤: 로그인 표시 + 회원이 추가한 나라·지역이 메뉴에 나오게 다시 그림 */
+function refreshMenus() {
+  CONTINENTS.forEach((c) => $$(`.mega-col[data-cont="${c.id}"]`).forEach((el) => { el.outerHTML = megaColHTML(c); }));
+}
+const ready = loadRemote().catch((e) => console.warn(e)).then(() => { renderAuthArea(); refreshMenus(); });
 function boot(src) {
   ready.then(() => { const s = document.createElement('script'); s.src = src; document.body.appendChild(s); });
 }
@@ -228,7 +234,7 @@ function megaColHTML(cont) {
       return `<div class="mega-country"><a class="mega-c ${countTrips(c.id) ? '' : 'none'}" href="${countryURL(c.id)}">${c.name}</a>
         ${rs.length ? `<span class="mega-rs">${rs.map((r) => `<a href="${regionURL(r)}">${r.name}</a>`).join('')}</span>` : ''}</div>`;
     }).join('');
-  return `<div class="mega-col"><a class="mega-h" href="${contURL(cont.id)}">${cont.name}</a><div class="mega-list">${body}</div></div>`;
+  return `<div class="mega-col" data-cont="${cont.id}"><a class="mega-h" href="${contURL(cont.id)}">${cont.name}</a><div class="mega-list">${body}</div></div>`;
 }
 
 /* 헤더 오른쪽: 로그인 상태에 따라 */
