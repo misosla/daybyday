@@ -5,7 +5,12 @@
 const PLACE_TYPES = ['관광', '맛집', '카페', '쇼핑', '숙소', '체험', '이동'];
 const COST_KEYS = ['항공', '숙소', '식비', '교통', '입장·체험', '쇼핑'];
 const editId = param('id');
-const editing = editId ? TRIPS.find((x) => x.id === editId && (x.mine || (me.admin && x.fromDb))) : null;
+/* 수정: 내 일정, 또는 관리자는 모든 일정. 코드에 있는 예시 일정은 관리자가 저장하면 DB로 옮겨짐(isSample) */
+const editing = (() => {
+  const x = editId ? TRIPS.find((tr) => tr.id === editId && (tr.mine || me.admin)) : null;
+  if (!x || x.fromDb) return x;
+  return { ...x, ...sampleToRow(x).data, isSample: true };
+})();
 
 const blankPlace = () => ({ time: '', type: '관광', name: '', memo: '', cost: '', move: '', photo: '' });
 const blankDay = () => ({ title: '', places: [blankPlace()] });
@@ -219,7 +224,7 @@ function render() {
 
     <div class="ed-bar">
       <div class="wrap ed-bar-in">
-        ${editing ? '<button type="button" class="btn btn-line ed-del" data-delete>삭제</button>' : ''}
+        ${editing && !editing.isSample ? '<button type="button" class="btn btn-line ed-del" data-delete>삭제</button>' : ''}
         <a class="btn btn-line" href="${editing ? `detail.html?id=${editing.id}` : 'index.html'}">취소</a>
         <button class="btn btn-primary">${editing ? '수정 완료' : '올리기'}</button>
       </div>
@@ -375,7 +380,7 @@ async function save() {
       ...(editing ? Object.fromEntries(['sampleId', 'authorName', 'authorTrips', 'baseLikes', 'baseSaves', 'createdAt', 'comments'].filter((k) => k in editing && (k !== 'createdAt' || editing.sampleId) && (k !== 'comments' || editing.sampleId)).map((k) => [k, editing[k]])) : {}),
     };
     const row = { region: regionId, title: draft.title, data };
-    const res = editing
+    const res = editing && !editing.isSample
       ? await sb.from('trips').update(row).eq('id', editing.id).select('id').single()
       : await sb.from('trips').insert(row).select('id').single();
     if (res.error) throw res.error;
@@ -467,7 +472,7 @@ document.addEventListener('click', async (e) => {
     rerender();
   } else if (t.closest('[data-del-daystay]')) {
     collect(); delete draft.schedule[Number(t.closest('[data-del-daystay]').dataset.delDaystay)].stay; rerender();
-  } else if (t.closest('[data-delete]') && editing) {
+  } else if (t.closest('[data-delete]') && editing && !editing.isSample) {
     if (!confirm('이 일정을 삭제할까요? 되돌릴 수 없어요.')) return;
     const { error } = await sb.from('trips').delete().eq('id', editing.id);
     if (error) return toast('삭제하지 못했어요. 잠시 후 다시 시도해 주세요.');
@@ -484,7 +489,7 @@ document.addEventListener('submit', (e) => {
 if (!me.user) {
   $('#editor').innerHTML = `<div class="empty" style="margin:80px 0"><p>일정을 올리려면 로그인해 주세요.</p><a class="btn btn-primary" href="login.html?next=${encodeURIComponent(location.pathname.split('/').pop() + location.search)}">로그인</a></div>`;
 } else if (editId && !editing) {
-  $('#editor').innerHTML = `<div class="empty"><p>내가 올린 일정만 수정할 수 있어요.</p><a class="btn btn-line" href="index.html">홈으로</a></div>`;
+  $('#editor').innerHTML = `<div class="empty"><p>내가 올린 일정만 수정할 수 있어요.${me.admin ? '' : ' (관리자는 관리자 계정으로 로그인해야 다른 사람 일정을 고칠 수 있어요)'}</p><a class="btn btn-line" href="index.html">홈으로</a></div>`;
 } else {
   render();
 }
@@ -512,7 +517,7 @@ function formatMonth(v) {
   return d.length > 4 ? `${d.slice(0, 4)}.${d.slice(4)}` : d;
 }
 /* 시간은 오전/오후 버튼 + 12시간제 숫자(10:30)로 입력하고, 저장은 24시간제(22:30)로 */
-const pad2 = (n) => String(n).padStart(2, '0');
+function pad2(n) { return String(n).padStart(2, '0'); }
 function timeFieldHTML(t24, prev24) {
   const v = timeValue(t24 || '');
   const pm = v ? +v.slice(0, 2) >= 12 : !!(prev24 && +prev24.slice(0, 2) >= 12); // 비어 있으면 앞 장소의 오전/오후를 따라감

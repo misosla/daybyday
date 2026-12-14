@@ -78,33 +78,12 @@
           : `<p class="muted">예시 일정 ${moved}개를 모두 옮겼어요. 각 일정 상세 화면의 수정 버튼으로 고칠 수 있어요.</p>`}
       </section>`;
     }
-    /* 예시 금액은 추정치라 화면에 보이던 '최대 금액'(maxOf)으로 바꿔서 저장 */
-    function sampleToRow(t) {
-      const m = (n) => (n ? maxOf(n) : 0);
-      return {
-        region: t.region, title: t.title,
-        data: {
-          summary: t.summary, cover: img(t.id, 1200, 800),
-          nights: t.nights, days: t.days, month: t.month,
-          themes: t.themes, companion: t.companion, budget: t.budget,
-          cost: Object.fromEntries(Object.entries(t.cost || {}).map(([k, v]) => [k, m(v)])),
-          stay: t.stay.map((s) => ({ ...s, price: m(s.price) })),
-          schedule: t.schedule.map((d, i) => ({
-            title: d.title,
-            places: d.places.map((x, j) => ({ ...x, cost: m(x.cost), photo: x.type === '이동' ? '' : img(`${t.id}-${i}-${j}`, 300, 300) })),
-          })),
-          tips: t.tips, review: t.review,
-          sampleId: t.id, authorName: t.author.name, authorTrips: t.author.trips,
-          baseLikes: t.likes, baseSaves: t.saves, createdAt: t.createdAt, comments: t.comments || [],
-        },
-      };
-    }
     $('#moveSamples')?.addEventListener('click', async (e) => {
       const left = TRIPS.filter((t) => !t.fromDb);
       if (!confirm(`예시 일정 ${left.length}개를 DB로 옮길까요? 옮긴 뒤에는 관리자 계정이 작성한 일정으로 저장돼요.`)) return;
       e.target.disabled = true; e.target.textContent = '옮기는 중…';
       const { error } = await sb.from('trips').insert(left.map(sampleToRow));
-      if (error) { console.warn(error); toast('옮기지 못했어요. 잠시 후 다시 시도해 주세요.'); e.target.disabled = false; return; }
+      if (error) { console.warn(error); toast(`옮기지 못했어요: ${error.message}`); e.target.disabled = false; e.target.textContent = `예시 일정 ${left.length}개 DB로 옮기기`; return; }
       toast('옮겼어요');
       setTimeout(() => location.reload(), 600);
     });

@@ -94,6 +94,28 @@ function rowToTrip(row, tripCounts) {
   };
 }
 
+/* 예시 일정(js/data.js) → DB 행. 예시 금액은 추정치라 화면에 보이던 '최대 금액'(maxOf)으로 바꿔서 저장 */
+function sampleToRow(t) {
+  const m = (n) => (n ? maxOf(n) : 0);
+  return {
+    region: t.region, title: t.title,
+    data: {
+      summary: t.summary, cover: img(t.id, 1200, 800),
+      nights: t.nights, days: t.days, month: t.month,
+      themes: t.themes, companion: t.companion, budget: t.budget,
+      cost: Object.fromEntries(Object.entries(t.cost || {}).map(([k, v]) => [k, m(v)])),
+      stay: t.stay.map((s) => ({ ...s, price: m(s.price) })),
+      schedule: t.schedule.map((d, i) => ({
+        title: d.title,
+        places: d.places.map((x, j) => ({ ...x, cost: m(x.cost), photo: x.type === '이동' ? '' : img(`${t.id}-${i}-${j}`, 300, 300) })),
+      })),
+      tips: t.tips, review: t.review,
+      sampleId: t.id, authorName: t.author.name, authorTrips: t.author.trips,
+      baseLikes: t.likes, baseSaves: t.saves, createdAt: t.createdAt, comments: t.comments || [],
+    },
+  };
+}
+
 async function loadRemote() {
   if (!sb) return;
   const { data: { session } } = await sb.auth.getSession();

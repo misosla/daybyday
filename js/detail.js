@@ -286,10 +286,11 @@ function stayHTML() {
 
 /* 수정·삭제는 본문 맨 아래에 (작성자 본인, 관리자) */
 function ownerBarHTML() {
-  if (!t.mine && !(me.admin && t.fromDb)) return '';
+  if (!t.mine && !me.admin) return '';
+  const msg = t.mine ? '내가 올린 일정이에요' : t.fromDb ? '관리자 권한으로 관리할 수 있어요' : '예시 일정이에요. 수정해서 저장하면 DB로 옮겨져요';
   return `<div class="owner-bar">
-    <span class="muted sm">${t.mine ? '내가 올린 일정이에요' : '관리자 권한으로 관리할 수 있어요'}</span>
-    <div><a class="btn btn-line btn-sm" href="edit.html?id=${t.id}">수정</a><button class="btn btn-line btn-sm owner-del" data-delete>삭제</button></div>
+    <span class="muted sm">${msg}</span>
+    <div><a class="btn btn-line btn-sm" href="edit.html?id=${t.id}">수정</a>${t.fromDb ? '<button class="btn btn-line btn-sm owner-del" data-delete>삭제</button>' : ''}</div>
   </div>`;
 }
 
@@ -435,7 +436,7 @@ document.addEventListener('click', async (e) => {
     const { error } = await sb.from('reports').insert({ trip_id: t.id });
     toast(error ? '신고를 접수하지 못했어요' : '신고가 접수됐어요');
   }
-  if (e.target.closest('[data-delete]') && (t.mine || me.admin) && confirm('이 일정을 삭제할까요? 되돌릴 수 없어요.')) {
+  if (e.target.closest('[data-delete]') && t.fromDb && (t.mine || me.admin) && confirm('이 일정을 삭제할까요? 되돌릴 수 없어요.')) {
     const { error } = await sb.from('trips').delete().eq('id', t.id);
     if (error) return toast('삭제하지 못했어요. 잠시 후 다시 시도해 주세요.');
     location.href = t.mine ? 'my.html?deleted=1' : 'index.html';
