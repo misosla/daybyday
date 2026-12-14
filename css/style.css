@@ -642,3 +642,8 @@ button.hd-link { background: none; border: 0; padding: 0; cursor: pointer; font-
 .ed .ed-time input { flex: 1; min-width: 0; border: 0 !important; border-radius: 0 !important; height: 100%; padding: 0 10px !important; }
 .ed .ed-time input:focus { outline: none; }
 .ed-time:focus-within { border-color: var(--ink); }
+/* 가입 동의를 맨 위로 */
+.auth > .auth-box > .auth-agree { margin-bottom: 14px; padding: 12px; border: 1px solid #e5e5e5; border-radius: 6px; background: #fafafa; }
+.auth-agree.need { border-color: #c0392b !important; background: #fdf1ef !important; }
+.auth-msg-top:empty { display: none; }
+.auth-msg-top { margin: -4px 0 12px; }
