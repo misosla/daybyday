@@ -27,6 +27,7 @@
       <section class="sec">
         <div class="sec-hd"><div><h2>지역별 일정</h2></div></div>
         <div class="tabs" id="destTabs"></div>
+        <div class="dest-countries" id="destCountries"></div>
         <div class="dest" id="dest"></div>
       </section>
 
@@ -47,7 +48,16 @@
     /* 대륙 탭 → 그 대륙의 도시(지역) 카드. 지역이 아직 없는 대륙은 나라 카드로 */
     function renderDest(contId) {
       $$('#destTabs .tab').forEach((x) => x.classList.toggle('on', x.dataset.cont === contId));
-      const regs = REGIONS.filter((r) => country(r.country).continent === contId);
+      /* 대륙의 나라 목록 (일정 있는 나라 먼저). 국내처럼 나라가 하나면 생략 */
+      const cs = countriesOf(contId);
+      $('#destCountries').innerHTML = cs.length > 1
+        ? [...cs].sort((a, b) => (countTrips(b.id) > 0) - (countTrips(a.id) > 0)).map((c) => {
+          const n = countTrips(c.id);
+          return `<a class="chip ${n ? '' : 'dim'}" href="${countryURL(c.id)}">${c.name}${n ? ` <span>${n}</span>` : ''}</a>`;
+        }).join('')
+        : '';
+      const regs = REGIONS.filter((r) => country(r.country).continent === contId)
+        .sort((a, b) => TRIPS.filter((t) => t.region === b.id).length - TRIPS.filter((t) => t.region === a.id).length);
       const cards = regs.length
         ? regs.map((r) => ({ href: regionURL(r), seed: r.id + '-hero', small: country(r.country).name, name: r.name, n: TRIPS.filter((t) => t.region === r.id).length }))
         : countriesOf(contId).map((c) => ({ href: countryURL(c.id), seed: c.cover, small: c.en, name: c.name, n: countTrips(c.id) }));

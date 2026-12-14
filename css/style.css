@@ -162,6 +162,10 @@ ol, ul { list-style: none; }
 .empty .btn { margin-top: 16px; }
 
 /* 메인: 여행지 카드 */
+.dest-countries { display: flex; flex-wrap: wrap; gap: 8px; margin: -4px 0 18px; }
+.dest-countries:empty { display: none; }
+.dest-countries .chip span { color: var(--accent); font-weight: 700; margin-left: 2px; }
+.dest-countries .chip.dim { color: var(--ink-3); }
 .dest { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; }
 .dest-card { position: relative; border-radius: var(--radius); overflow: hidden; aspect-ratio: 3 / 4; color: #fff; }
 .dest-card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .4s; }
