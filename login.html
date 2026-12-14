@@ -95,7 +95,7 @@
       msg('네이버 로그인 중이에요…', true);
       if (state !== sessionStorage.getItem('naverState')) return msg('로그인 요청이 맞지 않아요. 다시 시도해 주세요.');
       sessionStorage.removeItem('naverState');
-      const { data, error } = await sb.functions.invoke('naver-login', { body: { code, state } });
+      const { data, error } = await sb.functions.invoke(NAVER_FUNCTION, { body: { code, state } });
       if (error || !data?.token_hash) return msg('네이버 로그인에 실패했어요. 잠시 후 다시 시도해 주세요.');
       const { error: e2 } = await sb.auth.verifyOtp({ token_hash: data.token_hash, type: 'email' });
       if (e2) return msg('네이버 로그인에 실패했어요. 잠시 후 다시 시도해 주세요.');

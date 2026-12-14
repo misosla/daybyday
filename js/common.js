@@ -73,6 +73,8 @@ const sb = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE
 /* 네이버 로그인: 네이버 개발자센터에서 받은 Client ID (공개돼도 되는 값). 비밀키는 Supabase Edge Function Secrets에만 */
 const NAVER_CLIENT_ID = 'VryQizV5aCtdk_7qxh5B';
 const NAVER_CALLBACK = 'https://misosla.github.io/daybyday/login.html';
+/* 네이버 로그인을 처리하는 Supabase Edge Function 이름 (대시보드에서 자동으로 붙은 이름) */
+const NAVER_FUNCTION = 'swift-responder';
 const me = { user: null, nickname: '', likes: new Set(), saves: new Set(), admin: false };
 
 /* DB 행 → 화면에서 쓰는 일정 객체 */
